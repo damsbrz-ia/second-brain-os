@@ -17,3 +17,9 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - Les 7 suites de tests locales ont été réexécutées et réussies.
 - Import du code préparé dans un commit Git préservant le commit initial. La présence distante doit être vérifiée après mise à jour de main.
 - D1 distant, déploiement, OAuth et tests iPhone toujours en attente. Aucun coût ni connexion Cloudflare initiés.
+
+## Mise à jour — configuration D1
+- Le transfert des 24 fichiers sur la branche main a été vérifié (commit 55aa5cc6ca6423ae2669ec75bfd2a0d137c34c24).
+- Identifiant D1 fourni par le propriétaire, renseigné dans wrangler.toml. Le lien vers le compte Cloudflare et le nom de la base restent à confirmer par le déploiement réel.
+- Aucun secret dans GitHub. Le Worker, les migrations D1 distantes et les accès applicatifs restent à configurer et à tester.
+- Prochaines étapes : créer le Worker depuis ce dépôt privé, exécuter la migration et déployer, définir OWNER_TOKEN dans Variables and Secrets, tester sans données personnelles. Ne pas activer d'offre payante.
