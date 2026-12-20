@@ -1,0 +1,110 @@
+import {OAuthProvider, AuthorizationError, OAuthError, insufficientScope} from '@cloudflare/workers-oauth-provider';
+import app, {safeEqual, oauthMcp} from './worker.mjs';
+
+const PRODUCTION_ISSUER='https://second-brain-os.d-bidalliersou.workers.dev';
+const CALLBACK='https://chatgpt.com/connector_platform_oauth_redirect';
+const OWNER='owner';
+const READ='brain:read', WRITE='brain:write', OFFLINE='offline_access';
+const SCOPES=[READ,WRITE,OFFLINE];
+const enc=new TextEncoder();
+const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function noStore(headers=new Headers()){
+ headers.set('Cache-Control','no-store');headers.set('Referrer-Policy','no-referrer');headers.set('X-Content-Type-Options','nosniff');
+ headers.set('Content-Security-Policy',"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+ headers.set('X-Frame-Options','DENY');return headers;
+}
+const page=(content,status=200,headers=new Headers())=>{
+ const h=noStore(headers);h.set('Content-Type','text/html; charset=utf-8');
+ return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Autoriser Second Brain OS</title><link rel="stylesheet" href="/style.css"></head><body><main class="login"><div class="brand-mark">✳</div><h1>Second Brain OS</h1>${content}</main></body></html>`,{status,headers:h});
+};
+async function stamp(env){if(typeof env.OWNER_TOKEN!=='string'||env.OWNER_TOKEN.length<32)return null;return [...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('second-brain-os:oauth:v1:'+env.OWNER_TOKEN)))].map(n=>n.toString(16).padStart(2,'0')).join('');}
+const bearer=req=>req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+function ownToken(req,env){return safeEqual(bearer(req),env.OWNER_TOKEN);}
+function sameStamp(a,b){return safeEqual(a,b);}
+function consentHtml(details,handle){
+ const requested=new Set(details.scope);
+ return `<p>Autorisation de connexion à ton second cerveau. Vérifie que tu viens bien d'ouvrir la connexion depuis ChatGPT.</p><div class="panel"><h2>${esc(details.clientName)}</h2><p>Le nom du client est déclaratif. Destination autorisée : <strong>${esc(details.redirectHost)}</strong>.</p><form method="post" action="/authorize" autocomplete="off"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="scope" value="${READ}"><p>Lecture : rechercher et consulter tes données.</p><label class="check"><input type="checkbox" name="scope" value="${WRITE}" ${requested.has(WRITE)?'checked':''}> Autoriser la création et la modification des données</label><p>La connexion utilise des jetons de courte durée renouvelables. Tu peux couper tous les accès OAuth en changeant ta clé propriétaire.</p><label for="owner-key">Clé propriétaire Second Brain OS (OWNER_TOKEN)</label><input id="owner-key" name="owner_key" type="password" maxlength="512" autocomplete="off"><div class="dialog-actions"><button class="secondary" name="decision" value="deny" formnovalidate>Refuser</button><button class="primary" name="decision" value="approve">Autoriser</button></div></form></div>`;
+}
+async function authorize(req,env){
+ const oauth=env.OAUTH_PROVIDER;
+ try{
+  if(req.method==='GET'){
+   if(!await stamp(env))return page('<p>La clé propriétaire n’est pas encore configurée.</p>',503);
+   const request=await oauth.parseAuthRequest(req);
+   if(request.redirectUri!==CALLBACK||request.responseType!=='code'||request.codeChallengeMethod!=='S256'||!request.codeChallenge)return page('<p>Client ou protection PKCE non autorisés.</p>',400);
+   const details=await oauth.describeConsent(request);
+   if(details.redirectHost!=='chatgpt.com')return page('<p>Client non autorisé.</p>',400);
+   const tx=await oauth.beginConsent(request);
+   return page(consentHtml(details,tx.handle),200,tx.headers);
+  }
+  if(req.method==='POST'){
+   const ct=req.headers.get('Content-Type')||'';
+   if(!ct.startsWith('application/x-www-form-urlencoded'))return page('<p>Formulaire invalide.</p>',415);
+   const reader=req.body?.getReader();if(!reader)return page('<p>Formulaire absent.</p>',400);
+   const decoder=new TextDecoder();let body='',size=0;
+   for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>5000){await reader.cancel();return page('<p>Formulaire trop long.</p>',413);}body+=decoder.decode(value,{stream:true});}body+=decoder.decode();
+   const form=new URLSearchParams(body),handle=form.get('handle')||'';
+   if(!handle||handle.length>1024)return page('<p>Demande expirée ou invalide.</p>',400);
+   if(form.get('decision')==='deny'){const denied=await oauth.denyConsent(req,handle);return new Response(null,{status:302,headers:noStore(denied.headers)});}
+   if(form.get('decision')!=='approve'||!safeEqual(form.get('owner_key'),env.OWNER_TOKEN))return page('<p>Clé incorrecte. Recommence la connexion depuis ChatGPT.</p>',403);
+   const selected=[READ];if(form.getAll('scope').includes(WRITE))selected.push(WRITE);
+   const approved=await oauth.approveConsent(req,handle,{scope:selected});
+   if(approved.request.redirectUri!==CALLBACK||approved.request.codeChallengeMethod!=='S256')return page('<p>Client non autorisé.</p>',400);
+   const ownerStamp=await stamp(env);
+   const {redirectTo}=await oauth.completeAuthorization({request:approved.request,userId:OWNER,metadata:{client:'ChatGPT'},scope:approved.request.scope,props:{ownerStamp,userId:OWNER},revokeExistingGrants:true});
+   const headers=noStore(approved.headers);headers.set('Location',redirectTo);
+   return new Response(null,{status:302,headers});
+  }
+  return page('<p>Méthode non autorisée.</p>',405);
+ }catch(e){
+  if(e instanceof AuthorizationError){
+   // Redirect only to a URL validated by the library, and independently allowlisted.
+   if(e.redirectTo){const url=new URL(e.redirectTo);if(url.origin+url.pathname===CALLBACK)return new Response(null,{status:302,headers:noStore(new Headers({Location:url.href}))});}
+   return page('<p>Autorisation refusée, invalide ou expirée. Redémarre la connexion depuis ChatGPT.</p>',400);
+  }
+  return page('<p>Impossible de réaliser l’autorisation. Réessaie plus tard.</p>',500);
+ }
+}
+function createProvider(issuer){
+ const resource=issuer+'/mcp';
+ return new OAuthProvider({
+  apiRoute:'/mcp',authorizeEndpoint:'/authorize',tokenEndpoint:'/oauth/token',clientRegistrationEndpoint:'/oauth/register',
+  scopesSupported:SCOPES,requiredScopes:[READ,WRITE],
+  resourceMetadata:{resource,authorization_servers:[issuer],resource_name:'Second Brain OS',bearer_methods_supported:['header']},
+  accessTokenTTL:900,refreshTokenTTL:2592000,refreshTokenIdleTTL:2592000,clientRegistrationTTL:7776000,
+  clientIdMetadataDocumentEnabled:false,
+  clientRegistrationCallback:({clientMetadata})=>{
+   const redirects=clientMetadata.redirect_uris;
+   if(!Array.isArray(redirects)||redirects.length!==1||redirects[0]!==CALLBACK)return {code:'invalid_redirect_uri',description:'Seul le rappel OAuth officiel ChatGPT est autorisé.'};
+  },
+  tokenExchangeCallback:async({env,props,userId,resource:aud})=>{
+   if(userId!==OWNER||aud!==resource||props?.userId!==OWNER||!sameStamp(props?.ownerStamp,await stamp(env)))throw new OAuthError('invalid_grant',{description:'Autorisation expirée ou révoquée.'});
+  },
+  apiHandler:{async fetch(req,env,ctx){
+   const current=await stamp(env);
+   if(!current||ctx.auth?.audience!==resource||ctx.props?.userId!==OWNER||!sameStamp(ctx.props?.ownerStamp,current))return json({error:'invalid_token'},401,{'WWW-Authenticate':`Bearer error="invalid_token", resource_metadata="${issuer}/.well-known/oauth-protected-resource/mcp"`});
+   if(!ctx.auth.scope.includes(READ))return insufficientScope(ctx.auth,[READ]);
+   return oauthMcp(req,env,ctx.auth.scope.includes(WRITE)?'write':'read');
+  }},
+  defaultHandler:{async fetch(req,env){
+    const u=new URL(req.url);
+    if(u.pathname==='/authorize')return authorize(req,env);
+    return app.fetch(req,env);
+  }}
+ });
+}
+const providers=new Map();
+export default {
+ async fetch(req,env,ctx){
+  const u=new URL(req.url),p=u.pathname,issuer=env.MCP_ISSUER||PRODUCTION_ISSUER;
+  const oauth=p==='/mcp'||p==='/authorize'||p.startsWith('/oauth/')||p.startsWith('/.well-known/oauth-');
+  if(!oauth)return app.fetch(req,env);
+  if(u.origin!==issuer)return json({error:'Origine OAuth non autorisée'},421);
+  // Preserve the existing explicitly issued REST/MCP credentials. No unknown token can take this path.
+  if(p==='/mcp'&&(ownToken(req,env)||safeEqual(bearer(req),env.WRITE_TOKEN)||safeEqual(bearer(req),env.READ_TOKEN)))return app.fetch(req,env);
+  if(!env.OAUTH_KV)return json({error:'OAuth non configuré'},503);
+  let provider=providers.get(issuer);if(!provider){provider=createProvider(issuer);providers.set(issuer,provider);}
+  try{return await provider.fetch(req,env,ctx);}catch(e){return json({error:'OAuth temporairement indisponible'},500);}
+ }
+};

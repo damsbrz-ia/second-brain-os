@@ -24,4 +24,4 @@ Ouvre l'URL HTTPS workers.dev fournie par Cloudflare. Sans clé, /api/nodes doit
 ## 7. Écran d'accueil
 Safari → bouton Partager → Sur l'écran d'accueil → Ajouter. À chaque rechargement, la clé doit être saisie à nouveau. L'accès hors ligne n'est pas inclus.
 ## 8. ChatGPT (après OAuth)
-Voir MCP_SETUP.md. Ce n'est pas encore une connexion opérationnelle. Ne sélectionne pas « sans authentification » pour contourner l'OAuth.
+Voir MCP_SETUP.md pour le déploiement V0.2, après création KV dédiée. Le formulaire de création de plugin est disponible sur le compte. L’installation et les tests réels depuis ChatGPT restent à effectuer. Ne sélectionne pas « sans authentification ».

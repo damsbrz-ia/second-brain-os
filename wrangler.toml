@@ -1,7 +1,8 @@
 name = "second-brain-os"
-main = "src/worker.mjs"
+main = "src/index.mjs"
 compatibility_date = "2026-12-20"
 workers_dev = true
+preview_urls = false
 
 [assets]
 directory = "./public"
@@ -13,3 +14,10 @@ binding = "DB"
 database_name = "second-brain-os-db"
 database_id = "5696cf7d-9857-4fdd-96c2-ab4999e54e79"
 migrations_dir = "migrations"
+
+[vars]
+MCP_ISSUER = "https://second-brain-os.d-bidalliersou.workers.dev"
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "aed679d3e7c148cfa13e3e0d974d655b"

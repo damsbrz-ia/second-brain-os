@@ -1,0 +1,55 @@
+import { Miniflare } from 'miniflare';
+import { readFileSync } from 'node:fs';
+import { createHash,randomBytes } from 'node:crypto';
+import assert from 'node:assert/strict';
+const issuer='http://localhost:8787', resource=issuer+'/mcp', callback='https://chatgpt.com/connector_platform_oauth_redirect';
+const OWNER='TEST-ONLY-OWNER-TOKEN-DO-NOT-USE-0000000000000000';
+const bundle=readFileSync(process.argv[2]||'.wrangler/oauth-test-bundle/index.js','utf8');
+const mf=new Miniflare({workers:[{config:{name:'oauth-test',compatibilityDate:'2026-12-20',manifest:{mainModule:'index.js',modulesRoot:process.cwd(),modules:{'index.js':{type:'esm',contents:bundle}}},env:{OAUTH_KV:{type:'kv',id:'test-oauth-local-dedicated'},DB:{type:'d1',id:'test-db-local-dedicated'},MCP_ISSUER:{type:'text',value:issuer},OWNER_TOKEN:{type:'text',value:OWNER}}}}]});
+async function req(path,options={}){return mf.dispatchFetch(issuer+path,{redirect:'manual',...options});}
+async function postJson(path,data,token){return req(path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data)});}
+async function postForm(path,data,cookie){return req(path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',...(cookie?{Cookie:cookie}:{})},body:new URLSearchParams(data).toString()});}
+async function checkStatus(r,status,msg){if(r.status!==status){const body=await r.text();throw Error(msg+' expected '+status+' got '+r.status+': '+body.slice(0,200));}return r}
+const rpc=(m,p={},token)=>postJson('/mcp',{jsonrpc:'2.0',id:1,method:m,params:p},token);
+try{
+ const db=await mf.getD1Database('DB');let statement='',trigger=false;const sql=[];
+ for(const line of readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8').split('\n')){if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){sql.push(statement.trim());statement='';trigger=false;}}
+ for(const s of sql)await db.prepare(s).run();
+ const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
+ assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
+ const pm=await (await checkStatus(await req('/.well-known/oauth-protected-resource/mcp'),200,'resource metadata')).json();
+ assert.equal(pm.resource,resource);
+ const anon=await checkStatus(await rpc('tools/list'),401,'MCP anonymous');assert.match(anon.headers.get('www-authenticate'),/resource_metadata/);
+ assert.equal((await req('/api/nodes')).status,401);
+ const bad=await postJson('/oauth/register',{redirect_uris:['https://attacker.invalid/callback'],token_endpoint_auth_method:'none'});assert.equal(bad.status,400);
+ const registration=await checkStatus(await postJson('/oauth/register',{client_name:'ChatGPT test local',redirect_uris:[callback],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'}),201,'register');const client=(await registration.json()).client_id;assert.ok(client);
+ const badAudience=await req('/authorize?'+new URLSearchParams({client_id:client,redirect_uri:callback,response_type:'code',scope:'brain:read',state:'test-state',code_challenge:'a'.repeat(43),code_challenge_method:'S256',resource:'https://unrelated.example/mcp'}));assert.ok([400,302].includes(badAudience.status));if(badAudience.status===302)assert.ok(new URL(badAudience.headers.get('location')).searchParams.get('error'));
+ console.log('PASS discovery, challenge, registration allowlist, and audience rejection');
+ async function begin(){
+  const verifier=randomBytes(32).toString('base64url'),challenge=createHash('sha256').update(verifier).digest('base64url'),state=randomBytes(12).toString('base64url');
+  const params={client_id:client,redirect_uri:callback,response_type:'code',scope:'brain:read brain:write',state,code_challenge:challenge,code_challenge_method:'S256',resource};
+  const get=await checkStatus(await req('/authorize?'+new URLSearchParams(params)),200,'authorize form');
+  const html=await get.text(),handle=html.match(/name="handle" value="([^"]+)"/)?.[1];assert.ok(handle);const cookie=get.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');assert.ok(cookie);return {verifier,state,handle,cookie};
+ }
+ const denied=await begin();await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:'bad-key'},denied.cookie),403,'wrong owner key');
+ await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:OWNER}),400,'missing consent cookie');
+ const declined=await begin();const deny=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'deny'},declined.cookie),302,'deny');assert.equal(new URL(deny.headers.get('location')).searchParams.get('error'),'access_denied');
+ console.log('PASS login refusal, CSRF check, explicit deny');
+ async function grant(write){
+  const tx=await begin();const form=new URLSearchParams({handle:tx.handle,decision:'approve',owner_key:OWNER,scope:'brain:read'});if(write)form.append('scope','brain:write');
+  const a=await checkStatus(await postForm('/authorize',form,tx.cookie),302,'consent approved');const url=new URL(a.headers.get('location'));assert.equal(url.origin+url.pathname,callback);assert.equal(url.searchParams.get('state'),tx.state);assert.equal(url.searchParams.get('iss'),issuer);const code=url.searchParams.get('code');assert.ok(code);
+  const token=await checkStatus(await postForm('/oauth/token',{grant_type:'authorization_code',client_id:client,code,redirect_uri:callback,code_verifier:tx.verifier,resource}),200,'token exchange');const tokens=await token.json();assert.ok(tokens.access_token&&tokens.refresh_token);return tokens;
+ }
+ const ro=await grant(false);
+ const roList=await (await checkStatus(await rpc('tools/list',{},ro.access_token),200,'read scope list')).json();assert.ok(roList.result.tools.length>0&&roList.result.tools.every(x=>x.annotations.readOnlyHint));
+ const roWrite=await (await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'blocked'}}},ro.access_token)).json();assert.ok(roWrite.error);
+ assert.equal((await req('/api/nodes',{headers:{Authorization:'Bearer '+ro.access_token}})).status,401);
+ console.log('PASS readonly filtering, denial of writes and REST isolation');
+ const rw=await grant(true);
+ const list=await (await rpc('tools/list',{},rw.access_token)).json();assert.ok(list.result.tools.some(t=>t.name==='create_node'));assert.ok(list.result.tools.some(t=>t.name==='create_folder'));
+ const created=await (await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'TEST LOCAL OAuth uniquement'}}},rw.access_token)).json();assert.ok(!created.result.isError);const node=JSON.parse(created.result.content[0].text);assert.ok(node.id);
+ const fetched=await (await rpc('tools/call',{name:'get_node',arguments:{id:node.id}},rw.access_token)).json();assert.equal(JSON.parse(fetched.result.content[0].text).id,node.id);
+ const fresh=await checkStatus(await postForm('/oauth/token',{grant_type:'refresh_token',client_id:client,refresh_token:rw.refresh_token,resource}),200,'refresh');const refreshed=await fresh.json();assert.ok(refreshed.access_token);assert.equal((await rpc('tools/list',{},refreshed.access_token)).status,200);
+ console.log('PASS write/read tools, real local D1 data and refresh');
+ console.log('OAuth end-to-end: all local checks passed.');
+}finally{await mf.dispose();}

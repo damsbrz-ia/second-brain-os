@@ -1,5 +1,5 @@
 # Cloudflare — infrastructure dédiée
-Nom Worker second-brain-os ; base second-brain-os-db ; binding DB ; interface ASSETS. Configurer l'ID réel dans wrangler.toml avant déploiement ; garder la date de compatibilité. Ne jamais pointer sur une autre base.
+Nom Worker second-brain-os ; base second-brain-os-db ; binding DB ; interface ASSETS. V0.2 : namespace KV second-brain-os-oauth, binding OAUTH_KV, origine MCP_ISSUER. KV Free (sans offre payante). Configurer l'ID réel dans wrangler.toml avant déploiement ; garder la date de compatibilité. Ne jamais pointer sur une autre base.
 Guide dashboard : https://developers.cloudflare.com/d1/get-started/ ; https://developers.cloudflare.com/workers/ci-cd/builds/ ; https://developers.cloudflare.com/workers/configuration/secrets/
 ## Migrations
 La première migration crée tables, index, triggers et 30 dossiers. Les données restent vides hors structure. Déploiement recommandé avec migrations Wrangler et registre de migration :

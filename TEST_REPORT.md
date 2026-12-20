@@ -12,3 +12,10 @@ Contrôle de syntaxe : node --check src/worker.mjs et public/app.mjs.
 Wrangler/Miniflare, Cloudflare Workers et D1 distant, connecteur GitHub, Safari iOS et PWA réelle, MCP Inspector et ChatGPT, OAuth, temps CPU en charge, quotas, tests visuels et restauration D1. Node SQLite n'est pas l'environnement D1 : exécuter les migrations dans une base de staging avant production. Les fonctionnalités UI sont codées, mais l'interaction réelle n'est pas validée ici. Pas de livraison considérée stable de production.
 ## Plan de validation distante
 Isoler un environnement de test, lancer tests CI et migrations, vérifier 401 sans clé et 403 en écriture lecture seule, ajouter/éditer/rechercher note avec UI Safari iPhone, tester conflits (deux onglets), création tâches/rapports et progression, relations, restauration corbeille et export, aperçu PWA et rotation de clé. Vérifier les logs sans clé, quotas et Time Travel. Tester restauration sur nouvelle base D1, puis protocole MCP réel et OAuth une fois implémenté. Conserver les preuves sans données privées dans le rapport.
+
+## V0.2 — OAuth
+- 7 suites Node/SQLite réexécutées.
+- Wrangler 4.176.0 dry-run réussi : bundling de la bibliothèque officielle OAuth Provider 1.5.0, bindings DB, KV et ASSETS reconnus.
+- Miniflare/workerd local isolé, tests de découverte OAuth/MCP, challenge sans token, DCR et restriction du callback, refus audience étrangère, mauvais secret, absence du cookie et refus explicite, scopes lecture/écriture, isolation API REST, création et lecture d'un nœud D1 local, refresh. Les fixtures sont isolées, pas de données de test en production.
+- Un premier lancement Wrangler dev via CLI était bloqué par uv_interface_addresses dans l'environnement ; le test a été exécuté via Miniflare directement, avec le même bundle Worker.
+- À vérifier après déploiement V0.2 : endpoints publics, conservation OWNER_TOKEN, installation plugin, OAuth complet ChatGPT, réutilisation et rotation sur l'infrastructure réelle. Aucune déclaration de connexion ChatGPT effective avant ces preuves.

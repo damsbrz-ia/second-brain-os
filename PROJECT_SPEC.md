@@ -7,6 +7,6 @@ Identifiants permanents, type, catégorie (dossier), importance, timestamps, tag
 ## Relations
 Relation explicite issue de project_id : confirmée. Tags partagés : suggestion de confiance 0,5, validation manuelle. Graph paginé pour visualisation future ; aucun rendu 3D. La similarité sémantique et l'analyse de fichiers binaires sont reportées.
 ## Intégration
-REST authentifiée, outils MCP stateless JSON-RPC testés par client local simulant les appels de protocole ; OAuth 2.1, découverte et installation sur ChatGPT restent à développer et tester. Les automatismes Cloudflare et GitHub ne sont pas activés. Aucun accès automatique à toutes les conversations ChatGPT.
+REST authentifiée, outils MCP stateless JSON-RPC testés par client local simulant les appels de protocole ; OAuth 2.1 et découverte ajoutés en V0.2, validés en local Miniflare. L’installation et les tests ChatGPT effectifs restent à réaliser. Les automatismes Cloudflare et GitHub ne sont pas activés. Aucun accès automatique à toutes les conversations ChatGPT.
 ## Critères d'acceptation V1
 Dépôt privé neuf, Worker/D1 dédiés sur Free, base initiale vide hors structure, clés distinctes, refus des accès sans clé, CRUD et conservation de l'historique, export, test sur Safari réel et test de restauration dans un environnement isolé. Les tests locaux ne suffisent pas à déclarer la mise en production achevée.

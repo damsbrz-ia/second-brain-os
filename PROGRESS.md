@@ -29,3 +29,9 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - URL de production transmise : https://second-brain-os.d-bidalliersou.workers.dev.
 - Tests HTTP distants effectués : page, script, CSS et manifeste renvoient 200 ; /api/nodes, /api/session, /api/folders, /api/export?table=nodes et /mcp renvoient 401 sans clé ; un jeton volontairement invalide est également refusé (401). CSP, X-Content-Type-Options et Referrer-Policy observés.
 - Aucune donnée personnelle créée ni récupérée. Connexion authentifiée par OWNER_TOKEN, opérations D1 réelles sur iPhone, OAuth ChatGPT et restauration restent à valider. Aucun secret transmis dans GitHub ou ChatGPT.
+
+## V0.2 — connecteur ChatGPT OAuth
+- Capture iPhone : authentification propriétaire réussie et base initiale vide. Le formulaire de création MCP personnalisé est disponible sur le compte.
+- Namespace KV dédié créé par le propriétaire ; identifiant intégré au Worker. Bibliothèque officielle Cloudflare OAuth Provider 1.5.0, DCR restreinte au callback ChatGPT, PKCE S256, scopes brain:read et brain:write, consentement et refresh. L'API REST reste indépendante.
+- 7 tests Node/SQLite réussis, dry-run Wrangler réussi, 4 groupes de contrôles bout en bout OAuth Miniflare réussis, création et lecture D1 locale. Les données de test restent isolées.
+- Déploiement V0.2 demandé par le commit et à vérifier ; connexion ChatGPT effective et rotation distante non validées. Aucun secret utilisateur dans le dépôt. Aucun abonnement supplémentaire souscrit.
