@@ -60,3 +60,8 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - Le propriétaire confirme que l’erreur SB-OAUTH-COOKIE persiste après le parcours Safari en deux étapes. La cause exacte du blocage navigateur n’est pas identifiée.
 - Remplacement du cookie de consentement par un secret de formulaire aléatoire 256 bits à usage unique, envoyé uniquement dans le HTML de même origine ; D1 conserve uniquement son hash et la demande OAuth chiffrée AES-GCM pendant cinq minutes, consommés atomiquement. Expiration nettoyée lors des nouvelles demandes. Origin exact obligatoire, Sec-Fetch-Site vérifié si présent, clé propriétaire et consentement explicite requis. PKCE, callback, scopes, séparation REST, library Cloudflare pour issuance/refresh inchangés.
 - Migration 0002 à appliquer avant déploiement. Tests HTTP/oauth Miniflare : refus origine externe, clé, preuve fausse, expiration, rejeu, lecture/écriture et refresh sans cookie ; dry-run Wrangler et 7 tests Node/SQLite réussis. Tentative de test Chromium impossible : exécutable navigateur absent dans environnement. Safari et ChatGPT réels en attente, aucun coût initié.
+
+## 2026-12-21 — connexion ChatGPT établie
+- Le propriétaire confirme la connexion du plugin Second Brain OS après le correctif sans cookie.
+- Contrôle effectué via la gestion des plugins ChatGPT : connexion trouvée et scopes brain:read et brain:write accordés. Autorisation OAuth confirmée.
+- Les outils MCP de Second Brain OS ne sont pas exposés à la conversation courante au moment du contrôle. Tests d’invocation lecture/écriture depuis une conversation où le plugin est sélectionné à réaliser ; aucune donnée personnelle écrite ni lue par MCP à ce stade. Réutilisation multi-conversations et iOS natif restent à vérifier.
