@@ -61,7 +61,16 @@ async function authorize(req,env){
   if(e instanceof AuthorizationError){
    // Redirect only to a URL validated by the library, and independently allowlisted.
    if(e.redirectTo){const url=new URL(e.redirectTo);if(url.origin+url.pathname===CALLBACK)return new Response(null,{status:302,headers:noStore(new Headers({Location:url.href}))});}
-   return page('<p>Autorisation refusée, invalide ou expirée. Redémarre la connexion depuis ChatGPT.</p>',400);
+   // Use fixed, non-sensitive messages only. Never display query parameters, cookie values or secrets.
+   const diagnostics=new Map([
+    ['This authorization was not started in this browser; start again',['SB-OAUTH-COOKIE','Le cookie de session n’a pas été reçu. Relance la connexion dans le même onglet Safari, avec les cookies autorisés.']],
+    ['This authorization expired or was already used; start again',['SB-OAUTH-TRANSACTION','La demande de consentement est expirée, déjà utilisée ou indisponible. Relance la connexion depuis ChatGPT.']],
+    ['This authorization belongs to a different browser session; start again',['SB-OAUTH-SESSION','La demande appartient à une autre session de navigateur. Relance la connexion dans le même onglet.']],
+    ['Invalid client_id',['SB-OAUTH-CLIENT','Le client OAuth n’est pas reconnu. Relance la connexion depuis ChatGPT.']],
+    ['Invalid redirect URI',['SB-OAUTH-CALLBACK','L’adresse de retour OAuth n’est pas autorisée.']]
+   ]);
+   const [code,message]=diagnostics.get(e.description)||['SB-OAUTH-REQUEST','La demande OAuth n’a pas passé les contrôles de validation. Redémarre la connexion depuis ChatGPT.'];
+   return page(`<p>${esc(message)}</p><p>Diagnostic : <strong>${code}</strong></p>`,400);
   }
   return page('<p>Impossible de réaliser l’autorisation. Réessaie plus tard.</p>',500);
  }
