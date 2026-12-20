@@ -69,3 +69,6 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 ## 2026-12-21 — tests ChatGPT réussis
 - Le plugin est exposé dans la conversation initiale après confirmation du propriétaire. Appels réels list_folders (30 dossiers), search, create_project (projet dédié), save_report (rapport factuel associé), get_node, update_node (revision 2) puis relecture et project_context réussis. La modification persistée et la présence du rapport dans le contexte du projet sont confirmées. Aucun projet ancien ni fixture fictive ajouté.
 - Aucun identifiant de données ni contenu privé dans GitHub : conserver le rapport en D1. Test de récupération du rapport depuis une nouvelle conversation distincte, sauvegarde/restauration, audit et déploiement Git automatique restent à valider.
+
+## 2026-12-21 — récupération entre conversations
+- Le propriétaire confirme qu’une nouvelle conversation a retrouvé le rapport précédemment enregistré. Réutilisation inter-conversations validée selon son retour. Rapport D1 actualisé et relu via MCP (revision 3). L'accès systématique dans tous les espaces et conversations n'est pas garanti ; automatisations, sauvegarde/restauration et audit restent à faire.
