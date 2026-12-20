@@ -35,6 +35,13 @@ async function authorize(req,env){
    if(request.redirectUri!==CALLBACK||request.responseType!=='code'||request.codeChallengeMethod!=='S256'||!request.codeChallenge)return page('<p>Client ou protection PKCE non autorisés.</p>',400);
    const details=await oauth.describeConsent(request);
    if(details.redirectHost!=='chatgpt.com')return page('<p>Client non autorisé.</p>',400);
+   // Establish a top-level, first-party user interaction before issuing a secure consent cookie.
+   // This is a relative same-origin navigation, not a redirect to user-controlled input.
+   const url=new URL(req.url);
+   if(url.searchParams.get('sb_continue')!=='1'){
+    url.searchParams.set('sb_continue','1');
+    return page(`<p>ChatGPT demande à accéder à ton second cerveau.</p><div class="panel"><p>Pour établir une session sécurisée dans Safari, continue directement sur ce site avant de saisir ta clé.</p><p><a class="primary" href="${esc(url.pathname+url.search)}">Continuer vers l’autorisation</a></p></div>`);
+   }
    const tx=await oauth.beginConsent(request);
    return page(consentHtml(details,tx.handle),200,tx.headers);
   }
@@ -47,7 +54,8 @@ async function authorize(req,env){
    const form=new URLSearchParams(body),handle=form.get('handle')||'';
    if(!handle||handle.length>1024)return page('<p>Demande expirée ou invalide.</p>',400);
    if(form.get('decision')==='deny'){const denied=await oauth.denyConsent(req,handle);return new Response(null,{status:302,headers:noStore(denied.headers)});}
-   if(form.get('decision')!=='approve'||!safeEqual(form.get('owner_key'),env.OWNER_TOKEN))return page('<p>Clé incorrecte. Recommence la connexion depuis ChatGPT.</p>',403);
+   if(form.get('decision')!=='approve')return page('<p>Validation du formulaire manquante. Relance la connexion et appuie sur Autoriser.</p><p>Diagnostic : <strong>SB-OAUTH-DECISION</strong></p>',400);
+   if(!safeEqual(form.get('owner_key'),env.OWNER_TOKEN))return page('<p>Clé incorrecte. Utilise exactement la clé OWNER_TOKEN et recommence la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-KEY</strong></p>',403);
    const selected=[READ];if(form.getAll('scope').includes(WRITE))selected.push(WRITE);
    const approved=await oauth.approveConsent(req,handle,{scope:selected});
    if(approved.request.redirectUri!==CALLBACK||approved.request.codeChallengeMethod!=='S256')return page('<p>Client non autorisé.</p>',400);
