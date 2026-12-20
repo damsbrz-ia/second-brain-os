@@ -28,10 +28,14 @@ try{
  async function begin(){
   const verifier=randomBytes(32).toString('base64url'),challenge=createHash('sha256').update(verifier).digest('base64url'),state=randomBytes(12).toString('base64url');
   const params={client_id:client,redirect_uri:callback,response_type:'code',scope:'brain:read brain:write',state,code_challenge:challenge,code_challenge_method:'S256',resource};
-  const get=await checkStatus(await req('/authorize?'+new URLSearchParams(params)),200,'authorize form');
-  const html=await get.text(),handle=html.match(/name="handle" value="([^"]+)"/)?.[1];assert.ok(handle);const cookie=get.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');assert.ok(cookie);return {verifier,state,handle,cookie};
+  const intro=await checkStatus(await req('/authorize?'+new URLSearchParams(params)),200,'first-party start');
+  assert.equal(intro.headers.getSetCookie().length,0);const introHtml=await intro.text();assert.match(introHtml,/Continuer vers l’autorisation/);assert.doesNotMatch(introHtml,/name="owner_key"/);
+  const href=introHtml.match(/href="(\/authorize\?[^"]+)"/)?.[1].replace(/&#38;/g,'&');assert.ok(href);const next=new URL(href,issuer);assert.equal(next.origin,issuer);assert.equal(next.searchParams.get('state'),state);assert.equal(next.searchParams.get('sb_continue'),'1');
+  const get=await checkStatus(await req(next.pathname+next.search),200,'authorize form');
+  const html=await get.text(),handle=html.match(/name="handle" value="([^"]+)"/)?.[1];assert.ok(handle);const cookie=get.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');assert.ok(cookie);assert.match(get.headers.getSetCookie()[0],/__Host-oauth-consent-/);assert.match(get.headers.getSetCookie()[0],/Secure; HttpOnly; SameSite=Lax/);return {verifier,state,handle,cookie};
  }
- const denied=await begin();await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:'bad-key'},denied.cookie),403,'wrong owner key');
+ const denied=await begin();const wrongKey=await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:'bad-key'},denied.cookie),403,'wrong owner key');assert.match(await wrongKey.text(),/SB-OAUTH-KEY/);
+ const noDecision=await checkStatus(await postForm('/authorize',{handle:denied.handle,owner_key:OWNER},denied.cookie),400,'missing decision');assert.match(await noDecision.text(),/SB-OAUTH-DECISION/);
  const missingCookie=await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:OWNER}),400,'missing consent cookie');assert.match(await missingCookie.text(),/SB-OAUTH-COOKIE/);
  const declined=await begin();const deny=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'deny'},declined.cookie),302,'deny');assert.equal(new URL(deny.headers.get('location')).searchParams.get('error'),'access_denied');
  const replay=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'approve',owner_key:OWNER},declined.cookie),400,'consumed consent');assert.match(await replay.text(),/SB-OAUTH-TRANSACTION/);
