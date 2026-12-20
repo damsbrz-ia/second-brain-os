@@ -1,4 +1,4 @@
-import {OAuthProvider, AuthorizationError, OAuthError, insufficientScope} from '@cloudflare/workers-oauth-provider';
+import {OAuthProvider, AuthorizationError, OAuthError, insufficientScope, authorizationErrorRedirect} from '@cloudflare/workers-oauth-provider';
 import app, {safeEqual, oauthMcp} from './worker.mjs';
 
 const PRODUCTION_ISSUER='https://second-brain-os.d-bidalliersou.workers.dev';
@@ -10,8 +10,8 @@ const enc=new TextEncoder();
 const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function noStore(headers=new Headers()){
- headers.set('Cache-Control','no-store');headers.set('Referrer-Policy','no-referrer');headers.set('X-Content-Type-Options','nosniff');
- headers.set('Content-Security-Policy',"default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+ headers.set('Cache-Control','no-store');headers.set('Referrer-Policy','same-origin');headers.set('X-Content-Type-Options','nosniff');
+ headers.set('Content-Security-Policy',"default-src 'none'; style-src 'self'; form-action 'self' https://chatgpt.com/connector_platform_oauth_redirect; frame-ancestors 'none'; base-uri 'none'");
  headers.set('X-Frame-Options','DENY');return headers;
 }
 const page=(content,status=200,headers=new Headers())=>{
@@ -25,6 +25,27 @@ function sameStamp(a,b){return safeEqual(a,b);}
 function consentHtml(details,handle){
  const requested=new Set(details.scope);
  return `<p>Autorisation de connexion à ton second cerveau. Vérifie que tu viens bien d'ouvrir la connexion depuis ChatGPT.</p><div class="panel"><h2>${esc(details.clientName)}</h2><p>Le nom du client est déclaratif. Destination autorisée : <strong>${esc(details.redirectHost)}</strong>.</p><form method="post" action="/authorize" autocomplete="off"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="scope" value="${READ}"><p>Lecture : rechercher et consulter tes données.</p><label class="check"><input type="checkbox" name="scope" value="${WRITE}" ${requested.has(WRITE)?'checked':''}> Autoriser la création et la modification des données</label><p>La connexion utilise des jetons de courte durée renouvelables. Tu peux couper tous les accès OAuth en changeant ta clé propriétaire.</p><label for="owner-key">Clé propriétaire Second Brain OS (OWNER_TOKEN)</label><input id="owner-key" name="owner_key" type="password" maxlength="512" autocomplete="off"><div class="dialog-actions"><button class="secondary" name="decision" value="deny" formnovalidate>Refuser</button><button class="primary" name="decision" value="approve">Autoriser</button></div></form></div>`;
+}
+// Synchronizer token: an unguessable, one-use form secret delivered only in same-origin HTML.
+// D1 atomically consumes it; the OAuth request is AES-GCM sealed using the form secret.
+// No ambient browser authentication is used: owner must enter the key and explicitly consent.
+const randHex=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
+const hex=bytes=>Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
+const unhex=s=>Uint8Array.from(s.match(/../g)||[],x=>parseInt(x,16));
+async function hashProof(proof){return hex(await crypto.subtle.digest('SHA-256',enc.encode('sb-consent:'+proof)));}
+async function consentKey(proof){return crypto.subtle.importKey('raw',unhex(proof),{name:'AES-GCM'},false,['encrypt','decrypt']);}
+async function beginFormConsent(env,request){
+ const proof=randHex(32),iv=crypto.getRandomValues(new Uint8Array(12)),now=Math.floor(Date.now()/1000);
+ const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv},await consentKey(proof),enc.encode(JSON.stringify(request)));
+ await env.DB.prepare('DELETE FROM oauth_consent WHERE expires_at <= ?').bind(now).run();
+ await env.DB.prepare('INSERT INTO oauth_consent(proof_hash,sealed_request,expires_at) VALUES(?,?,?)').bind(await hashProof(proof),hex(iv)+'.'+hex(sealed),now+300).run();
+ return proof;
+}
+async function consumeFormConsent(env,proof){
+ if(!/^[a-f0-9]{64}$/.test(proof))return null;
+ const row=await env.DB.prepare('DELETE FROM oauth_consent WHERE proof_hash = ? AND expires_at > ? RETURNING sealed_request').bind(await hashProof(proof),Math.floor(Date.now()/1000)).first();
+ if(!row)return null;
+ try{const [iv,sealed]=row.sealed_request.split('.');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unhex(iv)},await consentKey(proof),unhex(sealed))));}catch{return null;}
 }
 async function authorize(req,env){
  const oauth=env.OAUTH_PROVIDER;
@@ -40,12 +61,14 @@ async function authorize(req,env){
    const url=new URL(req.url);
    if(url.searchParams.get('sb_continue')!=='1'){
     url.searchParams.set('sb_continue','1');
-    return page(`<p>ChatGPT demande à accéder à ton second cerveau.</p><div class="panel"><p>Pour établir une session sécurisée dans Safari, continue directement sur ce site avant de saisir ta clé.</p><p><a class="primary" href="${esc(url.pathname+url.search)}">Continuer vers l’autorisation</a></p></div>`);
+    return page(`<p>ChatGPT demande à accéder à ton second cerveau.</p><div class="panel"><p>Pour établir une session sécurisée dans Safari, continue directement sur ce site avant de saisir ta clé. Aucun cookie n’est nécessaire.</p><p><a class="primary" href="${esc(url.pathname+url.search)}">Continuer vers l’autorisation</a></p></div>`);
    }
-   const tx=await oauth.beginConsent(request);
-   return page(consentHtml(details,tx.handle),200,tx.headers);
+   const proof=await beginFormConsent(env,request);
+   return page(consentHtml(details,proof),200);
   }
   if(req.method==='POST'){
+   const origin=req.headers.get('Origin'),site=req.headers.get('Sec-Fetch-Site');
+   if(origin!==new URL(req.url).origin||(site&&site!=='same-origin'))return page('<p>Origine de formulaire non autorisée. Redémarre la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-ORIGIN</strong></p>',403);
    const ct=req.headers.get('Content-Type')||'';
    if(!ct.startsWith('application/x-www-form-urlencoded'))return page('<p>Formulaire invalide.</p>',415);
    const reader=req.body?.getReader();if(!reader)return page('<p>Formulaire absent.</p>',400);
@@ -53,15 +76,17 @@ async function authorize(req,env){
    for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>5000){await reader.cancel();return page('<p>Formulaire trop long.</p>',413);}body+=decoder.decode(value,{stream:true});}body+=decoder.decode();
    const form=new URLSearchParams(body),handle=form.get('handle')||'';
    if(!handle||handle.length>1024)return page('<p>Demande expirée ou invalide.</p>',400);
-   if(form.get('decision')==='deny'){const denied=await oauth.denyConsent(req,handle);return new Response(null,{status:302,headers:noStore(denied.headers)});}
-   if(form.get('decision')!=='approve')return page('<p>Validation du formulaire manquante. Relance la connexion et appuie sur Autoriser.</p><p>Diagnostic : <strong>SB-OAUTH-DECISION</strong></p>',400);
-   if(!safeEqual(form.get('owner_key'),env.OWNER_TOKEN))return page('<p>Clé incorrecte. Utilise exactement la clé OWNER_TOKEN et recommence la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-KEY</strong></p>',403);
+   const decision=form.get('decision');
+   if(!['approve','deny'].includes(decision))return page('<p>Validation du formulaire manquante. Relance la connexion et appuie sur Autoriser.</p><p>Diagnostic : <strong>SB-OAUTH-DECISION</strong></p>',400);
+   if(decision==='approve'&&!safeEqual(form.get('owner_key'),env.OWNER_TOKEN))return page('<p>Clé incorrecte. Utilise exactement la clé OWNER_TOKEN et recommence la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-KEY</strong></p>',403);
+   const request=await consumeFormConsent(env,handle);
+   if(!request)return page('<p>Demande expirée, déjà utilisée ou invalide. Relance la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-TRANSACTION</strong></p>',400);
+   if(request.redirectUri!==CALLBACK||request.responseType!=='code'||request.codeChallengeMethod!=='S256'||!request.codeChallenge)return page('<p>Client non autorisé.</p>',400);
+   if(decision==='deny')return new Response(null,{status:302,headers:noStore(new Headers({Location:authorizationErrorRedirect(request,'access_denied')}))});
    const selected=[READ];if(form.getAll('scope').includes(WRITE))selected.push(WRITE);
-   const approved=await oauth.approveConsent(req,handle,{scope:selected});
-   if(approved.request.redirectUri!==CALLBACK||approved.request.codeChallengeMethod!=='S256')return page('<p>Client non autorisé.</p>',400);
    const ownerStamp=await stamp(env);
-   const {redirectTo}=await oauth.completeAuthorization({request:approved.request,userId:OWNER,metadata:{client:'ChatGPT'},scope:approved.request.scope,props:{ownerStamp,userId:OWNER},revokeExistingGrants:true});
-   const headers=noStore(approved.headers);headers.set('Location',redirectTo);
+   const {redirectTo}=await oauth.completeAuthorization({request,userId:OWNER,metadata:{client:'ChatGPT'},scope:selected,props:{ownerStamp,userId:OWNER},revokeExistingGrants:true});
+   const headers=noStore();headers.set('Location',redirectTo);
    return new Response(null,{status:302,headers});
   }
   return page('<p>Méthode non autorisée.</p>',405);
