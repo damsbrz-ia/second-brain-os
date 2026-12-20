@@ -18,3 +18,6 @@ Toutes les routes /api/ exigent Authorization: Bearer <clé> ; Content-Type appl
 - GET history?limit=&offset= ; GET graph?limit=&offset= (nœuds/arêtes paginés séparément avec même offset, joindre par identifiants)
 - GET export?table=folders|nodes|relations|history&limit=&offset=
 Erreurs : 400 invalides, 401 clé absente/invalide, 403 permission/origine, 404 introuvable, 409 conflit/doublon, 413 trop volumineux, 415 type de contenu. 500 configuration D1 ou erreur interne. Limites : requête max 200 Ko, contenu max 100k caractères, métadonnées max 30k caractères, export JSON UI max 100k lignes par table ; import texte/Markdown max 100 Ko. Les sauvegardes volumineuses se font côté D1.
+
+## V0.3 — contexte et doublons
+GET `/api/mission-context?q=...&project_id=...&per_type=3` et GET `/api/duplicate-candidates?type=...&title=...&external_id=...` exigent une clé bearer de lecture. Même comportement via MCP ; 600 caractères max par extrait, 5 termes, 1 à 5 résultats par type. Les champs arbitraires de metadata ne sont pas retournés. Le matching est lexical (lower SQLite, pas une recherche sémantique ou insensible à tous les accents). Les suggestions shared_tag sans intersection actuelle sont masquées de links/graph, mais conservées en base/historique ; les confirmations/rejets humains restent intacts. Pas de migration nécessaire pour cette évolution.
