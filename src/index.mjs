@@ -1,5 +1,6 @@
 import {OAuthProvider, AuthorizationError, OAuthError, insufficientScope, authorizationErrorRedirect} from '@cloudflare/workers-oauth-provider';
 import app, {safeEqual, oauthMcp} from './worker.mjs';
+import {CRON, maintain, githubWebhook} from './automations.mjs';
 
 const PRODUCTION_ISSUER='https://second-brain-os.d-bidalliersou.workers.dev';
 const CALLBACK='https://chatgpt.com/connector_platform_oauth_redirect';
@@ -138,8 +139,10 @@ function createProvider(issuer){
 }
 const providers=new Map();
 export default {
+ async scheduled(controller,env){if(controller.cron===CRON)await maintain(env,controller.scheduledTime);},
  async fetch(req,env,ctx){
   const u=new URL(req.url),p=u.pathname,issuer=env.MCP_ISSUER||PRODUCTION_ISSUER;
+  if(p==='/webhooks/github'){try{return await githubWebhook(req,env);}catch{return json({error:'Webhook temporairement indisponible'},500);}}
   const oauth=p==='/mcp'||p==='/authorize'||p.startsWith('/oauth/')||p.startsWith('/.well-known/oauth-');
   if(!oauth)return app.fetch(req,env);
   if(u.origin!==issuer)return json({error:'Origine OAuth non autorisée'},421);
