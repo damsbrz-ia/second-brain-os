@@ -50,3 +50,8 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - Le plugin apparaît dans ChatGPT. Le propriétaire signale un refus après saisie de la clé : le message générique ne permet pas de confirmer la cause.
 - Ajout de codes de diagnostic non sensibles pour cookie absent, transaction expirée/consommée, session différente, client et callback. Aucun contrôle supprimé.
 - Dry-run Wrangler, tests OAuth Miniflare (dont nouveau contrôle du cookie absent et du rejeu), 7 tests Node/SQLite : réussis. Déploiement de ce diagnostic et test ChatGPT toujours à effectuer.
+
+## 2026-12-21 — parcours Safari et diagnostic clé
+- Le code SB-OAUTH-COOKIE confirme un cookie de session manquant sur iPhone ; le propriétaire signale ensuite « clé incorrecte » après recréation du plugin.
+- Ajout d'une navigation volontaire sur la même origine avant d'émettre le cookie de consentement. Les attributs Secure, HttpOnly, SameSite=Lax et les contrôles PKCE, session, callback et clé restent inchangés. Séparation des erreurs de clé et décision de formulaire.
+- Dry-run Wrangler, tests OAuth Miniflare (étape locale, état préservé, cookie sécurisé, refus de clé et décision absente, consentement et rejeu) et les 7 tests Node/SQLite réussis. Safari réel et connexion ChatGPT non validés ; déploiement nécessaire.
