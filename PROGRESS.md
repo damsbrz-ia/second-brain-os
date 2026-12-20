@@ -35,3 +35,8 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - Namespace KV dédié créé par le propriétaire ; identifiant intégré au Worker. Bibliothèque officielle Cloudflare OAuth Provider 1.5.0, DCR restreinte au callback ChatGPT, PKCE S256, scopes brain:read et brain:write, consentement et refresh. L'API REST reste indépendante.
 - 7 tests Node/SQLite réussis, dry-run Wrangler réussi, 4 groupes de contrôles bout en bout OAuth Miniflare réussis, création et lecture D1 locale. Les données de test restent isolées.
 - Déploiement V0.2 demandé par le commit et à vérifier ; connexion ChatGPT effective et rotation distante non validées. Aucun secret utilisateur dans le dépôt. Aucun abonnement supplémentaire souscrit.
+
+## 2026-12-21 — diagnostic du déploiement OAuth
+- Le commit V0.2 est présent sur main ; la modification README du propriétaire a été vérifiée sur GitHub.
+- Les captures Cloudflare montrent la version précédente active, branche main et builds activés. Les contrôles HTTP distants sur le document de découverte OAuth renvoient toujours 404 au dernier test.
+- PR de documentation et clarification du binding KV préparée pour déclencher un nouveau build après fusion. Aucun changement de comportement ni de données ; la PR ne prouve pas que le build fonctionnera. Déploiement et connexion ChatGPT toujours à valider.

@@ -18,6 +18,8 @@ migrations_dir = "migrations"
 [vars]
 MCP_ISSUER = "https://second-brain-os.d-bidalliersou.workers.dev"
 
+# Stockage des autorisations OAuth : conserver ce namespace dédié entre déploiements.
+# Ne jamais y substituer un namespace d’un autre projet.
 [[kv_namespaces]]
 binding = "OAUTH_KV"
 id = "aed679d3e7c148cfa13e3e0d974d655b"
