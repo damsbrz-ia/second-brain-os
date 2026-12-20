@@ -52,6 +52,8 @@ try{
  const roList=await (await checkStatus(await rpc('tools/list',{},ro.access_token),200,'read scope list')).json();assert.ok(roList.result.tools.length>0&&roList.result.tools.every(x=>x.annotations.readOnlyHint));
  const roWrite=await (await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'blocked'}}},ro.access_token)).json();assert.ok(roWrite.error);
  assert.equal((await req('/api/nodes',{headers:{Authorization:'Bearer '+ro.access_token}})).status,401);
+ const mission=await (await checkStatus(await rpc('tools/call',{name:'mission_context',arguments:{q:'fixture',per_type:1}},ro.access_token),200,'read mission context')).json();assert.ok(!mission.result.isError);assert.equal(JSON.parse(mission.result.content[0].text).per_type,1);
+ const dup=await (await checkStatus(await rpc('tools/call',{name:'duplicate_candidates',arguments:{type:'note',title:'fixture'}},ro.access_token),200,'read duplicate candidates')).json();assert.deepEqual(JSON.parse(dup.result.content[0].text).candidates,[]);
  console.log('PASS readonly filtering, denial of writes and REST isolation');
  const rw=await grant(true);
  const list=await (await rpc('tools/list',{},rw.access_token)).json();assert.ok(list.result.tools.some(t=>t.name==='create_node'));assert.ok(list.result.tools.some(t=>t.name==='create_folder'));
