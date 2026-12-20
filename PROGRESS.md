@@ -45,3 +45,8 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - PR #1 fusionnée ; déploiement automatique non observé. Le propriétaire a déclenché un Deploy Hook sur main depuis iOS.
 - Contrôles HTTP distants réussis : /.well-known/oauth-authorization-server (200, issuer et endpoints OAuth), /.well-known/oauth-protected-resource/mcp (200, audience et scopes), /mcp sans jeton (401 et challenge WWW-Authenticate avec URL de découverte).
 - Aucune opération authentifiée ni écriture de données personnelles à ce stade. Installation dans ChatGPT, consentement et tests de lecture/écriture en attente. Le déclenchement GitHub automatique reste à diagnostiquer.
+
+## 2026-12-21 — diagnostic du consentement réel
+- Le plugin apparaît dans ChatGPT. Le propriétaire signale un refus après saisie de la clé : le message générique ne permet pas de confirmer la cause.
+- Ajout de codes de diagnostic non sensibles pour cookie absent, transaction expirée/consommée, session différente, client et callback. Aucun contrôle supprimé.
+- Dry-run Wrangler, tests OAuth Miniflare (dont nouveau contrôle du cookie absent et du rejeu), 7 tests Node/SQLite : réussis. Déploiement de ce diagnostic et test ChatGPT toujours à effectuer.
