@@ -65,3 +65,7 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - Le propriétaire confirme la connexion du plugin Second Brain OS après le correctif sans cookie.
 - Contrôle effectué via la gestion des plugins ChatGPT : connexion trouvée et scopes brain:read et brain:write accordés. Autorisation OAuth confirmée.
 - Les outils MCP de Second Brain OS ne sont pas exposés à la conversation courante au moment du contrôle. Tests d’invocation lecture/écriture depuis une conversation où le plugin est sélectionné à réaliser ; aucune donnée personnelle écrite ni lue par MCP à ce stade. Réutilisation multi-conversations et iOS natif restent à vérifier.
+
+## 2026-12-21 — tests ChatGPT réussis
+- Le plugin est exposé dans la conversation initiale après confirmation du propriétaire. Appels réels list_folders (30 dossiers), search, create_project (projet dédié), save_report (rapport factuel associé), get_node, update_node (revision 2) puis relecture et project_context réussis. La modification persistée et la présence du rapport dans le contexte du projet sont confirmées. Aucun projet ancien ni fixture fictive ajouté.
+- Aucun identifiant de données ni contenu privé dans GitHub : conserver le rapport en D1. Test de récupération du rapport depuis une nouvelle conversation distincte, sauvegarde/restauration, audit et déploiement Git automatique restent à valider.
