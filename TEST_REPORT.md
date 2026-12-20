@@ -19,3 +19,6 @@ Isoler un environnement de test, lancer tests CI et migrations, vérifier 401 sa
 - Miniflare/workerd local isolé, tests de découverte OAuth/MCP, challenge sans token, DCR et restriction du callback, refus audience étrangère, mauvais secret, absence du cookie et refus explicite, scopes lecture/écriture, isolation API REST, création et lecture d'un nœud D1 local, refresh. Les fixtures sont isolées, pas de données de test en production.
 - Un premier lancement Wrangler dev via CLI était bloqué par uv_interface_addresses dans l'environnement ; le test a été exécuté via Miniflare directement, avec le même bundle Worker.
 - À vérifier après déploiement V0.2 : endpoints publics, conservation OWNER_TOKEN, installation plugin, OAuth complet ChatGPT, réutilisation et rotation sur l'infrastructure réelle. Aucune déclaration de connexion ChatGPT effective avant ces preuves.
+
+## V0.3 — mémoire ciblée
+9 tests Node/SQLite réussis ; nouveaux contrôles des extraits bornés, filtrage, progression, doublons, accès lecture seule, masquage des relations obsolètes et préservation de décisions manuelles. Tests OAuth Miniflare réussis (deux outils de lecture V0.3, authentification, refus, refresh). Dry-run Wrangler réussi. Pas de test authentifié de la V0.3 en production ni validation Safari à ce stade.
