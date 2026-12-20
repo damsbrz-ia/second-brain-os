@@ -20,3 +20,4 @@ npx wrangler d1 migrations apply second-brain-os-db --local
 npx wrangler dev
 ```
 Le code n’utilise aucun service payant ni API OpenAI. OAuth est issu du package officiel Cloudflare ; voir MCP_SETUP.md. Utiliser npm ci, puis npm run test:oauth pour les tests locaux isolés.
+<!-- Déploiement V0.2 OAuth -->
