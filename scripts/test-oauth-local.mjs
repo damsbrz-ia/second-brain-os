@@ -32,8 +32,9 @@ try{
   const html=await get.text(),handle=html.match(/name="handle" value="([^"]+)"/)?.[1];assert.ok(handle);const cookie=get.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');assert.ok(cookie);return {verifier,state,handle,cookie};
  }
  const denied=await begin();await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:'bad-key'},denied.cookie),403,'wrong owner key');
- await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:OWNER}),400,'missing consent cookie');
+ const missingCookie=await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:OWNER}),400,'missing consent cookie');assert.match(await missingCookie.text(),/SB-OAUTH-COOKIE/);
  const declined=await begin();const deny=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'deny'},declined.cookie),302,'deny');assert.equal(new URL(deny.headers.get('location')).searchParams.get('error'),'access_denied');
+ const replay=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'approve',owner_key:OWNER},declined.cookie),400,'consumed consent');assert.match(await replay.text(),/SB-OAUTH-TRANSACTION/);
  console.log('PASS login refusal, CSRF check, explicit deny');
  async function grant(write){
   const tx=await begin();const form=new URLSearchParams({handle:tx.handle,decision:'approve',owner_key:OWNER,scope:'brain:read'});if(write)form.append('scope','brain:write');
