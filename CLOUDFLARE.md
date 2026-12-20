@@ -1,0 +1,20 @@
+# Cloudflare — infrastructure dédiée
+Nom Worker second-brain-os ; base second-brain-os-db ; binding DB ; interface ASSETS. Configurer l'ID réel dans wrangler.toml avant déploiement ; garder la date de compatibilité. Ne jamais pointer sur une autre base.
+Guide dashboard : https://developers.cloudflare.com/d1/get-started/ ; https://developers.cloudflare.com/workers/ci-cd/builds/ ; https://developers.cloudflare.com/workers/configuration/secrets/
+## Migrations
+La première migration crée tables, index, triggers et 30 dossiers. Les données restent vides hors structure. Déploiement recommandé avec migrations Wrangler et registre de migration :
+```sh
+npx wrangler d1 migrations apply second-brain-os-db --remote
+npx wrangler deploy
+```
+Dans Workers Builds, utiliser ces deux commandes chaînées dans Deploy command. Si le build ne peut pas migrer D1, obtenir un token de build dédié avec permissions Workers Scripts Edit et D1 Edit limitées au compte concerné (vérifier le périmètre réellement disponible avant d'autoriser). Ne jamais utiliser un Global API Key, ni mettre le token dans GitHub. Si le compte contient d'autres ressources et que le token ne peut pas être limité davantage, demander consentement avant de l'utiliser. Le mode CLI n'est pas nécessaire sur l'iPhone si Builds fonctionne. La première migration n'a pas été exécutée sur D1 distant.
+## Sauvegarde/restauration
+D1 Time Travel automatisé pour les bases modernes : 7 jours sur Free. Préférer un export SQL périodique hors de la base (sur stockage privé) pour la conservation long terme. Application > Paramètres > Exporter mes données génère un JSON de toutes les tables, y compris historique et corbeille, paginé. Attention : pas de snapshot cohérent en cas d'écritures simultanées ; verrouiller l'usage pendant l'export. Le JSON n'a pas encore d'import automatique. Un export SQL D1 est la voie de restauration technique :
+```sh
+npx wrangler d1 export second-brain-os-db --remote --output=second-brain-backup.sql
+# La restauration se teste dans UNE NOUVELLE base dédiée :
+npx wrangler d1 execute second-brain-restore-test --remote --file=second-brain-backup.sql
+```
+Ne commite jamais ce fichier ni ne l'envoie à un workflow qui en ferait un artefact partagé. Pour Time Travel, vérifier le bookmark et la fenêtre de rétention avant toute restauration de production. Une restauration remplace les changements plus récents ; sauvegarder l'état courant, arrêter les écritures et demander autorisation. Voir https://developers.cloudflare.com/d1/reference/time-travel/.
+## Facturation
+Aucune souscription initiée. Choisir Free et surveiller Compute > Workers > Metrics, D1 > Metrics. Pas de R2, Vectorize, Workers AI, domaine personnalisé ou API OpenAI activés.

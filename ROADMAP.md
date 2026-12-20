@@ -1,0 +1,10 @@
+# Roadmap
+| Phase | Éléments disponibles dans le code | Reste à réaliser/valider |
+|---|---|---|
+| 1 Fondations | schéma, dossiers, notes, API bearer, export, corbeille | GitHub privé, D1/Worker réel, tests iPhone, restauration |
+| 2 Organisation | nœuds typés, métadonnées JSON, tâches, progression, rapports, recherche, rendez-vous en liste | formulaires spécialisés complets, calendrier mensuel, aperçu Markdown, import binaire, favoris/filtres avancés, suppression/déplacement de dossiers |
+| 3 ChatGPT | REST et transport MCP bearer, tests locaux protocolaires | OAuth conforme, MCP Inspector, test du compte Plus et clients iPhone et web, contexte multi-sources complet |
+| 4 Mémoire intelligente | liens project_id et suggestions tags, identifiant externe unique, graph paginé | webhook, Cron, similarité sémantique, déduplication enrichie, index avancé, rapport planifié |
+| 5 Audit | tests locaux documentés | sécurité distante, charge, quotas, PWA Safari, restauration staging, revue |
+| 6 Galaxie | data model prêt pour export de graphe | strictement hors périmètre jusqu'à demande explicite |
+Aucun pourcentage arbitraire : progression fonctionnelle par tâches réelles de chaque projet, état des phases selon preuves. Pas de 3D dans cette livraison.

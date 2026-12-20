@@ -1,0 +1,20 @@
+# Données
+D1 SQLite. Toutes les dates de création/modification sont en ISO UTC ; rendez-vous affichés Europe/Paris. Identifiants UUID pour nœuds et dossiers utilisateur ; identifiants stables pour dossiers initiaux. Relations générées : identifiants aléatoires hexadécimaux. Pas de coordonnées 3D stockées.
+- folders(id, parent_id, name, created_at), hiérarchie. Créer/renommer ; pas de déplacement ou suppression.
+- nodes(id, folder_id, type, title, content Markdown, tags JSON, metadata JSON, importance 1..5, favorite, external_id unique, project_id, status, created_at, updated_at, deleted_at, revision).
+- relations(id, source_id, target_id, type, justification, confidence 0..1, status confirmed/suggested/rejected, created_at). Les liens belongs_to reflètent project_id via triggers. shared_tag est suggestion (max 20 candidats par écriture), nécessite confirmation, peut rester obsolète après changement de tags : revue future. Rejet conservé pour éviter re-suggestion. Supprimer un élément le met en corbeille et masque ses relations.
+- history(id entier, entity_id, entity_type, action, happened_at, snapshot JSON). Les triggers historisent les mutations ; historique des notes complet post-modification, état initial à la création. Pas de purge ni restauration automatique des versions.
+## Champs et validation
+Modèles JSON par type dans l'éditeur ; titre, type, dates, tags, statut, importance, contenu, liens sont validés serveur. Les métadonnées spécialisées hors dates ne sont pas encore obligatoires/champ par champ : les compléter selon PROJECT_SPEC. Les dates de rendez-vous exigent RFC3339/ISO avec suffixe Z ou décalage explicite (pas de conversion ambiguë d'heure locale). Projet associé obligatoire pour rapport et tâche ; progression = count(done)/count(all non supprimées) ×100. Null sans tâche. Les identifiants externes sont facultatifs, à utiliser pour une source stable (ex. github:123456).
+## API REST
+Toutes les routes /api/ exigent Authorization: Bearer <clé> ; Content-Type application/json pour écritures.
+- GET session : scope, timezone
+- GET/POST folders : liste, création {name,parent_id?}; PATCH folders/:id {name}
+- GET nodes?folder=&type=&project=&status=&favorite=1&tag=&q=&trash=1&limit=&offset= : recherche et pagination, 100 max par page
+- POST nodes : {type,title,folder_id?,content?,metadata?,tags?,importance?,favorite?,external_id?,project_id?,status?}
+- GET nodes/:id ; PATCH nodes/:id (payload partiel + revision) ; DELETE nodes/:id (corbeille) ; POST nodes/:id/restore
+- GET nodes/:id/relations ; GET nodes/:id/context (projet)
+- POST relations ; PATCH relations/:id {status: confirmed|suggested|rejected} (sauf belongs_to)
+- GET history?limit=&offset= ; GET graph?limit=&offset= (nœuds/arêtes paginés séparément avec même offset, joindre par identifiants)
+- GET export?table=folders|nodes|relations|history&limit=&offset=
+Erreurs : 400 invalides, 401 clé absente/invalide, 403 permission/origine, 404 introuvable, 409 conflit/doublon, 413 trop volumineux, 415 type de contenu. 500 configuration D1 ou erreur interne. Limites : requête max 200 Ko, contenu max 100k caractères, métadonnées max 30k caractères, export JSON UI max 100k lignes par table ; import texte/Markdown max 100 Ko. Les sauvegardes volumineuses se font côté D1.
