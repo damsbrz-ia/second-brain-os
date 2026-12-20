@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../src/worker.mjs';
-function setup(){const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8'));const env={OWNER_TOKEN:'o'.repeat(48),READ_TOKEN:'r'.repeat(48),WRITE_TOKEN:'w'.repeat(48),DB:{prepare(sql){return{bind(...params){const prep=sqlite.prepare(sql);return{async all(){return {results:prep.all(...params)}},async first(){return prep.get(...params)||null},async run(){return{meta:{changes:Number(prep.run(...params).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};async function call(path,method='GET',data,token=env.OWNER_TOKEN,headers={}){const r=await worker.fetch(new Request('https://brain.test'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data!==undefined?{'Content-Type':'application/json'}:{}),...headers},...(data!==undefined?{body:JSON.stringify(data)}:{})}),env);return{status:r.status,data:r.headers.get('content-type')?.includes('json')?await r.json():await r.text(),headers:r.headers}};return{call,sqlite,env}}
+import {maintain, githubWebhook} from '../src/automations.mjs';
+function setup(){const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0003_automations.sql',import.meta.url),'utf8'));const env={OWNER_TOKEN:'o'.repeat(48),READ_TOKEN:'r'.repeat(48),WRITE_TOKEN:'w'.repeat(48),DB:{prepare(sql){return{bind(...params){const prep=sqlite.prepare(sql);return{async all(){return {results:prep.all(...params)}},async first(){return prep.get(...params)||null},async run(){return{meta:{changes:Number(prep.run(...params).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};async function call(path,method='GET',data,token=env.OWNER_TOKEN,headers={}){const r=await worker.fetch(new Request('https://brain.test'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data!==undefined?{'Content-Type':'application/json'}:{}),...headers},...(data!==undefined?{body:JSON.stringify(data)}:{})}),env);return{status:r.status,data:r.headers.get('content-type')?.includes('json')?await r.json():await r.text(),headers:r.headers}};return{call,sqlite,env}}
 const create=(call,type,title,extra={})=>call('/api/nodes','POST',{type,title,...extra});
 test('structure initiale vierge et sécurité fail-closed',async()=>{const {call,env}=setup();assert.equal((await call('/api/nodes','GET',undefined,'')).status,401);assert.equal((await call('/api/nodes','GET',undefined,'incorrect')).status,401);assert.deepEqual((await call('/api/nodes')).data,[]);assert.deepEqual((await call('/api/history')).data,[]);assert.equal((await call('/api/folders')).data.length,30);assert.equal((await call('/api/folders','POST',{name:'Test'},env.READ_TOKEN)).status,403);assert.equal((await call('/api/nodes','GET',undefined,env.OWNER_TOKEN,{Origin:'https://other.test'})).status,403);assert.equal((await call('/')).headers.get('content-security-policy').includes("frame-ancestors 'none'"),true);});
 test('dossiers, notes, recherche, favoris, version et restauration',async()=>{const {call}=setup();const f=await call('/api/folders','POST',{name:'Essai isolé',parent_id:'knowledge'});assert.equal(f.status,201);const renamed=await call('/api/folders/'+f.data.id,'PATCH',{name:'Renommé'});assert.equal(renamed.data.name,'Renommé');const n=await create(call,'note','Vérification',{folder_id:f.data.id,content:'# Texte',tags:['Test'],favorite:true});assert.equal(n.status,201);assert.equal((await call('/api/nodes?favorite=1&tag=test&q=Texte')).data.length,1);const edit=await call('/api/nodes/'+n.data.id,'PATCH',{revision:1,content:'Version 2'});assert.equal(edit.data.revision,2);assert.equal((await call('/api/nodes/'+n.data.id,'PATCH',{revision:1,content:'Perte'})).status,409);assert.equal((await call('/api/nodes/'+n.data.id,'DELETE')).status,200);assert.equal((await call('/api/nodes/'+n.data.id)).status,404);assert.equal((await call('/api/nodes?trash=1')).data.length,1);assert.equal((await call('/api/nodes/'+n.data.id+'/restore','POST',{})).status,200);assert.equal((await call('/api/nodes/'+n.data.id)).data.content,'Version 2');assert.equal((await call('/api/history')).data.filter(h=>h.entity_id===n.data.id).length,4);});
@@ -14,3 +15,56 @@ test('MCP JSON-RPC authentifié : lecture, écriture et refus',async()=>{const {
 test('entrées invalides et injections traitées comme données',async()=>{const {call}=setup();assert.equal((await create(call,'unknown','x')).status,400);assert.equal((await create(call,'note','x',{metadata:[]})).status,400);assert.equal((await create(call,'note','x',{content:'x'.repeat(100001)})).status,400);const result=await create(call,'note',"<script>alert(1)</script>",{content:"' OR 1=1; --"});assert.equal(result.status,201);assert.equal((await call('/api/nodes?q='+encodeURIComponent("' OR 1=1; --"))).data.length,1);});
 test('contexte de mission borné, pertinent, lecture seule et doublons',async()=>{const {call,env}=setup();const p=(await create(call,'project','Projet moteur',{external_id:'repo:fixture'})).data;const k=(await create(call,'knowledge','Moteur réglages',{content:'moteur '+('z'.repeat(1000))})).data;const other=(await create(call,'knowledge','Hors sujet',{content:'autre connaissance'})).data;const t=(await create(call,'task','Finaliser',{project_id:p.id,status:'done'})).data;await create(call,'task','Restant',{project_id:p.id});await create(call,'appointment','Passé moteur',{project_id:p.id,metadata:{start:'2000-01-01T10:00:00Z',end:'2000-01-01T11:00:00Z'}});await create(call,'appointment','Futur moteur',{project_id:p.id,metadata:{start:'2099-01-01T10:00:00Z',end:'2099-01-01T11:00:00Z'}});const r=await call('/api/mission-context?project_id='+p.id+'&q=moteur&per_type=1','GET',undefined,env.READ_TOKEN);assert.equal(r.status,200);assert.equal(r.data.groups.knowledge[0].id,k.id);assert.equal(r.data.groups.knowledge[0].excerpt.length,600);assert.equal(r.data.groups.knowledge[0].truncated,true);assert.ok(!JSON.stringify(r.data).includes(other.id));assert.equal(r.data.groups.appointment[0].title,'Futur moteur');assert.equal(r.data.groups.task.length,1);assert.equal(r.data.progress.percent,50);assert.equal((await call('/api/mission-context')).status,400);assert.equal((await call('/api/mission-context?q=moteur&per_type=8')).status,400);assert.equal((await call('/api/mission-context?q=moteur','GET',undefined,'')).status,401);const d=await call('/api/duplicate-candidates?type=project&external_id=repo%3Afixture','GET',undefined,env.READ_TOKEN);assert.equal(d.data.candidates[0].id,p.id);assert.equal(d.data.candidates[0].reason,'external_id');const du=await call('/api/duplicate-candidates?type=knowledge&title=MOTEUR%20R%C3%A9glages');assert.equal(du.data.candidates[0].id,k.id);const m=await call('/mcp','POST',{jsonrpc:'2.0',id:10,method:'tools/call',params:{name:'mission_context',arguments:{project_id:p.id,q:'moteur',per_type:1}}},env.READ_TOKEN);assert.equal(JSON.parse(m.data.result.content[0].text).progress.done,1);});
 test('les suggestions de tags obsolètes sont masquées sans effacer les décisions humaines',async()=>{const {call}=setup();const a=(await create(call,'note','A',{tags:['x']})).data,b=(await create(call,'note','B',{tags:['x']})).data;const l=(await call('/api/nodes/'+a.id+'/relations')).data[0];await call('/api/nodes/'+b.id,'PATCH',{revision:1,tags:['y']});assert.equal((await call('/api/nodes/'+a.id+'/relations')).data.length,0);assert.equal((await call('/api/graph')).data.relations.length,0);await call('/api/relations/'+l.id,'PATCH',{status:'confirmed'});assert.equal((await call('/api/nodes/'+a.id+'/relations')).data[0].status,'confirmed');});
+test('maintenance : journal authentifié, doublons, vieillissement, lien manquant réparé, rejeu ignoré',async()=>{
+ const {call,env,sqlite}=setup();
+ const p=(await create(call,'project','Projet local')).data;
+ const n=(await create(call,'knowledge','Information',{project_id:p.id,tags:['mot']})).data;
+ const b=(await create(call,'knowledge','information',{tags:['mot']})).data;
+ await call('/api/nodes/'+b.id,'PATCH',{revision:1,tags:['autre']});
+ sqlite.prepare("UPDATE nodes SET updated_at='2000-01-01T00:00:00.000Z' WHERE id=?").run(n.id);
+ sqlite.prepare("DELETE FROM relations WHERE source_id=? AND type='belongs_to'").run(n.id);
+ const time=Date.parse('2026-12-21T01:07:00Z');
+ await maintain(env,time);await maintain(env,time);await maintain(env,time-3600000);
+ const r=await call('/api/automations','GET',undefined,env.READ_TOKEN);
+ assert.equal(r.status,200);assert.equal(r.data.runs.length,1);const run=r.data.runs[0];
+ assert.equal(run.scanned,3);assert.equal(run.repaired,1);assert.equal(run.findings.find(f=>f.id===n.id).stale,1);
+ assert.equal(run.findings.filter(f=>f.duplicate).length,2);assert.equal(run.findings.filter(f=>f.stale_suggestion).length,1);
+ assert.equal((await call('/api/nodes/'+n.id+'/relations')).data.filter(l=>l.type==='belongs_to').length,1);
+ assert.equal((await call('/api/automations','GET',undefined,'')).status,401);
+ const m=await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'automation_status',arguments:{}}},env.READ_TOKEN);
+ assert.equal(JSON.parse(m.data.result.content[0].text).runs[0].repaired,1);
+ assert.equal((await call('/api/export?table=automation_runs')).data.rows.length,1);
+});
+test('maintenance : lots bornés, curseur et retour au début',async()=>{
+ const {call,env}=setup();for(let i=0;i<27;i++)await create(call,'note','Note '+i);
+ const time=Date.parse('2026-12-21T01:07:00Z');
+ await maintain(env,time);await maintain(env,time+3600000);await maintain(env,time+7200000);
+ const r=await call('/api/automations');assert.deepEqual(r.data.runs.map(x=>x.scanned),[25,2,25]);
+});
+test('webhook GitHub opt-in, HMAC, dépôt exact, idempotence, aucun progrès inventé',async()=>{
+ const {env,call}=setup();
+ const secret='s'.repeat(48);
+ const data={repository:{id:12345,full_name:'fixture/new'},ref:'refs/heads/main',after:'a'.repeat(40)};
+ async function send(payload=data,delivery='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',signed=true,event='push'){
+  const body=JSON.stringify(payload);const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const sig=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(body))),x=>x.toString(16).padStart(2,'0')).join('');
+  return githubWebhook(new Request('https://brain.test/webhooks/github',{method:'POST',headers:{'X-Hub-Signature-256':'sha256='+(signed?sig:'0'.repeat(64)),'X-GitHub-Delivery':delivery,'X-GitHub-Event':event},body}),env);
+ }
+ assert.equal((await send()).status,404);
+ env.GITHUB_WEBHOOK_SECRET=secret;env.GITHUB_REPOSITORY_ID='12345';
+ assert.equal((await send(data,undefined,false)).status,401);
+ assert.equal((await send({...data,repository:{id:456,full_name:'fixture/old'}})).status,403);
+ assert.equal((await send(data,undefined,true,'ping')).status,200);
+ assert.equal((await call('/api/nodes')).data.length,0);
+ assert.equal((await send()).status,201);
+ assert.equal((await send()).status,200);
+ assert.equal((await send(data,'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')).status,200);
+ const p=(await call('/api/nodes?type=project')).data[0];
+ assert.equal(p.external_id,'github-id:12345');assert.equal(p.progress,null);assert.equal(p.metadata.github_last_received_sha,data.after);
+ assert.equal((await call('/api/export?table=github_events')).data.rows.length,1);
+ assert.equal((await send({...data,after:'b'.repeat(40)},'cccccccc-cccc-cccc-cccc-cccccccccccc')).status,201);
+ assert.equal((await call('/api/nodes')).data.length,1);
+ assert.equal((await call('/api/nodes/'+p.id)).data.metadata.github_last_received_sha,'b'.repeat(40));
+ await call('/api/nodes/'+p.id,'DELETE');
+ assert.equal((await send({...data,after:'c'.repeat(40)},'dddddddd-dddd-dddd-dddd-dddddddddddd')).status,409);
+});

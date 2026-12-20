@@ -77,3 +77,12 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - Protocole de mission créé comme skill dans Second Brain OS ; 15 tâches réelles de feuille de route enregistrées (6 terminées, 3 en attente de déploiement/validation, 6 prévues), hors galaxie 3D. Relations explicites projet/skill/rapport observées via MCP.
 - Ajout des outils MCP mission_context et duplicate_candidates, ainsi que routes REST lecture ; extrait borné, recherche lexicale, liens confirmés, rendez-vous non terminés, progression basée sur tâches, suggestions de tags obsolètes masquées sans suppression. Aucun nouveau service ni coût activé.
 - Tests : 9 suites Node/SQLite réussies (contexte, doublons, relations), dry-run Wrangler et tests OAuth Miniflare réussis, y compris les deux nouveaux outils avec un jeton de lecture. Production et rafraîchissement du plugin à valider. Cron, import GitHub métier, recherche sémantique, restauration, audit et améliorations interface encore nécessaires.
+
+## 2026-12-21 — V0.3 validée en production
+Le propriétaire a déployé puis actualisé le plugin ; mission_context et duplicate_candidates ont répondu sur le vrai projet, par titre et external_id. Protocole de mission V1.1 et rapport mis à jour en D1, puis progression relue : 8/15 (53 % arrondi). Masquage des relations obsolètes testé localement seulement.
+
+## 2026-12-21 — V0.4 automatisations
+- Migration 0003, scheduled handler, maintenance horaire 25 nœuds par lot, curseur et journal atomiques, réparations explicites uniquement. Journal visible dans Paramètres, REST et outil MCP lecture. Export étendu aux journaux.
+- Webhook GitHub opt-in pour un futur dépôt numérique autorisé, signature HMAC, déduplication et projet permanent. Désactivé sans les deux paramètres runtime ; aucun nouveau dépôt ni ancien projet connecté/importé.
+- Time Travel D1 Free documenté (7 jours, automatique). Copie indépendante périodique et restauration non réalisées ; pas d'activation R2, API payante, Vectorize.
+- 12 tests applicatifs réussis ; dry-run Wrangler et test OAuth/Miniflare avec exécution du scheduled handler et journal réel D1 local réussis. Aucune fixture en production. En attente de fusion/déploiement et d'observation du premier Cron réel ; test iPhone et webhook réel nécessaires.

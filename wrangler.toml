@@ -23,3 +23,6 @@ MCP_ISSUER = "https://second-brain-os.d-bidalliersou.workers.dev"
 [[kv_namespaces]]
 binding = "OAUTH_KV"
 id = "aed679d3e7c148cfa13e3e0d974d655b"
+
+[triggers]
+crons = ["7 * * * *"]
