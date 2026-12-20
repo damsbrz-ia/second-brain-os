@@ -72,3 +72,8 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 
 ## 2026-12-21 — récupération entre conversations
 - Le propriétaire confirme qu’une nouvelle conversation a retrouvé le rapport précédemment enregistré. Réutilisation inter-conversations validée selon son retour. Rapport D1 actualisé et relu via MCP (revision 3). L'accès systématique dans tous les espaces et conversations n'est pas garanti ; automatisations, sauvegarde/restauration et audit restent à faire.
+
+## 2026-12-21 — première évolution mémoire intelligente V0.3
+- Protocole de mission créé comme skill dans Second Brain OS ; 15 tâches réelles de feuille de route enregistrées (6 terminées, 3 en attente de déploiement/validation, 6 prévues), hors galaxie 3D. Relations explicites projet/skill/rapport observées via MCP.
+- Ajout des outils MCP mission_context et duplicate_candidates, ainsi que routes REST lecture ; extrait borné, recherche lexicale, liens confirmés, rendez-vous non terminés, progression basée sur tâches, suggestions de tags obsolètes masquées sans suppression. Aucun nouveau service ni coût activé.
+- Tests : 9 suites Node/SQLite réussies (contexte, doublons, relations), dry-run Wrangler et tests OAuth Miniflare réussis, y compris les deux nouveaux outils avec un jeton de lecture. Production et rafraîchissement du plugin à valider. Cron, import GitHub métier, recherche sémantique, restauration, audit et améliorations interface encore nécessaires.
