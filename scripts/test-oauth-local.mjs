@@ -8,13 +8,14 @@ const bundle=readFileSync(process.argv[2]||'.wrangler/oauth-test-bundle/index.js
 const mf=new Miniflare({workers:[{config:{name:'oauth-test',compatibilityDate:'2026-12-20',manifest:{mainModule:'index.js',modulesRoot:process.cwd(),modules:{'index.js':{type:'esm',contents:bundle}}},env:{OAUTH_KV:{type:'kv',id:'test-oauth-local-dedicated'},DB:{type:'d1',id:'test-db-local-dedicated'},MCP_ISSUER:{type:'text',value:issuer},OWNER_TOKEN:{type:'text',value:OWNER}}}}]});
 async function req(path,options={}){return mf.dispatchFetch(issuer+path,{redirect:'manual',...options});}
 async function postJson(path,data,token){return req(path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data)});}
-async function postForm(path,data,cookie){return req(path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',...(cookie?{Cookie:cookie}:{})},body:new URLSearchParams(data).toString()});}
+async function postForm(path,data,origin=issuer){return req(path,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Origin:origin,'Sec-Fetch-Site':origin===issuer?'same-origin':'cross-site'},body:new URLSearchParams(data).toString()});}
 async function checkStatus(r,status,msg){if(r.status!==status){const body=await r.text();throw Error(msg+' expected '+status+' got '+r.status+': '+body.slice(0,200));}return r}
 const rpc=(m,p={},token)=>postJson('/mcp',{jsonrpc:'2.0',id:1,method:m,params:p},token);
 try{
  const db=await mf.getD1Database('DB');let statement='',trigger=false;const sql=[];
  for(const line of readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8').split('\n')){if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){sql.push(statement.trim());statement='';trigger=false;}}
  for(const s of sql)await db.prepare(s).run();
+ for(const s of readFileSync(new URL('../migrations/0002_oauth_consent.sql',import.meta.url),'utf8').split(';').filter(x=>x.trim()))await db.prepare(s).run();
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
  const pm=await (await checkStatus(await req('/.well-known/oauth-protected-resource/mcp'),200,'resource metadata')).json();
@@ -32,17 +33,19 @@ try{
   assert.equal(intro.headers.getSetCookie().length,0);const introHtml=await intro.text();assert.match(introHtml,/Continuer vers l’autorisation/);assert.doesNotMatch(introHtml,/name="owner_key"/);
   const href=introHtml.match(/href="(\/authorize\?[^"]+)"/)?.[1].replace(/&#38;/g,'&');assert.ok(href);const next=new URL(href,issuer);assert.equal(next.origin,issuer);assert.equal(next.searchParams.get('state'),state);assert.equal(next.searchParams.get('sb_continue'),'1');
   const get=await checkStatus(await req(next.pathname+next.search),200,'authorize form');
-  const html=await get.text(),handle=html.match(/name="handle" value="([^"]+)"/)?.[1];assert.ok(handle);const cookie=get.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');assert.ok(cookie);assert.match(get.headers.getSetCookie()[0],/__Host-oauth-consent-/);assert.match(get.headers.getSetCookie()[0],/Secure; HttpOnly; SameSite=Lax/);return {verifier,state,handle,cookie};
+  const html=await get.text(),handle=html.match(/name="handle" value="([^"]+)"/)?.[1];assert.match(handle,/^[a-f0-9]{64}$/);assert.equal(get.headers.getSetCookie().length,0);return {verifier,state,handle};
  }
- const denied=await begin();const wrongKey=await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:'bad-key'},denied.cookie),403,'wrong owner key');assert.match(await wrongKey.text(),/SB-OAUTH-KEY/);
- const noDecision=await checkStatus(await postForm('/authorize',{handle:denied.handle,owner_key:OWNER},denied.cookie),400,'missing decision');assert.match(await noDecision.text(),/SB-OAUTH-DECISION/);
- const missingCookie=await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:OWNER}),400,'missing consent cookie');assert.match(await missingCookie.text(),/SB-OAUTH-COOKIE/);
- const declined=await begin();const deny=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'deny'},declined.cookie),302,'deny');assert.equal(new URL(deny.headers.get('location')).searchParams.get('error'),'access_denied');
- const replay=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'approve',owner_key:OWNER},declined.cookie),400,'consumed consent');assert.match(await replay.text(),/SB-OAUTH-TRANSACTION/);
+ const denied=await begin();const wrongKey=await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:'bad-key'}),403,'wrong owner key');assert.match(await wrongKey.text(),/SB-OAUTH-KEY/);
+ const noDecision=await checkStatus(await postForm('/authorize',{handle:denied.handle,owner_key:OWNER}),400,'missing decision');assert.match(await noDecision.text(),/SB-OAUTH-DECISION/);
+ const cross=await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:OWNER},'https://attacker.invalid'),403,'cross origin');assert.match(await cross.text(),/SB-OAUTH-ORIGIN/);
+ const invalid=await checkStatus(await postForm('/authorize',{handle:'a'.repeat(64),decision:'approve',owner_key:OWNER}),400,'invalid proof');assert.match(await invalid.text(),/SB-OAUTH-TRANSACTION/);
+ const declined=await begin();const deny=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'deny'}),302,'deny');assert.equal(new URL(deny.headers.get('location')).searchParams.get('error'),'access_denied');
+ const replay=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'approve',owner_key:OWNER}),400,'consumed consent');assert.match(await replay.text(),/SB-OAUTH-TRANSACTION/);
+ const expired=await begin();await db.prepare('UPDATE oauth_consent SET expires_at=0').run();assert.equal((await postForm('/authorize',{handle:expired.handle,decision:'approve',owner_key:OWNER})).status,400);
  console.log('PASS login refusal, CSRF check, explicit deny');
  async function grant(write){
   const tx=await begin();const form=new URLSearchParams({handle:tx.handle,decision:'approve',owner_key:OWNER,scope:'brain:read'});if(write)form.append('scope','brain:write');
-  const a=await checkStatus(await postForm('/authorize',form,tx.cookie),302,'consent approved');const url=new URL(a.headers.get('location'));assert.equal(url.origin+url.pathname,callback);assert.equal(url.searchParams.get('state'),tx.state);assert.equal(url.searchParams.get('iss'),issuer);const code=url.searchParams.get('code');assert.ok(code);
+  const a=await checkStatus(await postForm('/authorize',form),302,'consent approved');const url=new URL(a.headers.get('location'));assert.equal(url.origin+url.pathname,callback);assert.equal(url.searchParams.get('state'),tx.state);assert.equal(url.searchParams.get('iss'),issuer);const code=url.searchParams.get('code');assert.ok(code);
   const token=await checkStatus(await postForm('/oauth/token',{grant_type:'authorization_code',client_id:client,code,redirect_uri:callback,code_verifier:tx.verifier,resource}),200,'token exchange');const tokens=await token.json();assert.ok(tokens.access_token&&tokens.refresh_token);return tokens;
  }
  const ro=await grant(false);
