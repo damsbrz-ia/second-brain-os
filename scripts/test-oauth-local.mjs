@@ -16,6 +16,10 @@ try{
  for(const line of readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8').split('\n')){if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){sql.push(statement.trim());statement='';trigger=false;}}
  for(const s of sql)await db.prepare(s).run();
  for(const s of readFileSync(new URL('../migrations/0002_oauth_consent.sql',import.meta.url),'utf8').split(';').filter(x=>x.trim()))await db.prepare(s).run();
+ // Apply the 0003 migration one statement at a time, retaining trigger bodies.
+ statement='';trigger=false;
+ for(const line of readFileSync(new URL('../migrations/0003_automations.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
  const pm=await (await checkStatus(await req('/.well-known/oauth-protected-resource/mcp'),200,'resource metadata')).json();
@@ -55,11 +59,16 @@ try{
  const mission=await (await checkStatus(await rpc('tools/call',{name:'mission_context',arguments:{q:'fixture',per_type:1}},ro.access_token),200,'read mission context')).json();assert.ok(!mission.result.isError);assert.equal(JSON.parse(mission.result.content[0].text).per_type,1);
  const dup=await (await checkStatus(await rpc('tools/call',{name:'duplicate_candidates',arguments:{type:'note',title:'fixture'}},ro.access_token),200,'read duplicate candidates')).json();assert.deepEqual(JSON.parse(dup.result.content[0].text).candidates,[]);
  console.log('PASS readonly filtering, denial of writes and REST isolation');
+ const emptyJournal=await (await checkStatus(await rpc('tools/call',{name:'automation_status',arguments:{}},ro.access_token),200,'read empty cron journal')).json();assert.deepEqual(JSON.parse(emptyJournal.result.content[0].text).runs,[]);
  const rw=await grant(true);
  const list=await (await rpc('tools/list',{},rw.access_token)).json();assert.ok(list.result.tools.some(t=>t.name==='create_node'));assert.ok(list.result.tools.some(t=>t.name==='create_folder'));
  const created=await (await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'TEST LOCAL OAuth uniquement'}}},rw.access_token)).json();assert.ok(!created.result.isError);const node=JSON.parse(created.result.content[0].text);assert.ok(node.id);
  const fetched=await (await rpc('tools/call',{name:'get_node',arguments:{id:node.id}},rw.access_token)).json();assert.equal(JSON.parse(fetched.result.content[0].text).id,node.id);
  const fresh=await checkStatus(await postForm('/oauth/token',{grant_type:'refresh_token',client_id:client,refresh_token:rw.refresh_token,resource}),200,'refresh');const refreshed=await fresh.json();assert.ok(refreshed.access_token);assert.equal((await rpc('tools/list',{},refreshed.access_token)).status,200);
+ const cronWorker=await mf.getWorker('oauth-test');
+ const cronResult=await cronWorker.scheduled({cron:'7 * * * *',scheduledTime:Date.now()});assert.equal(cronResult.outcome,'ok');
+ const journal=await (await checkStatus(await rpc('tools/call',{name:'automation_status',arguments:{}},refreshed.access_token),200,'read cron journal')).json();assert.ok(!journal.result.isError);assert.equal(JSON.parse(journal.result.content[0].text).runs[0].scanned,1);
+ console.log('PASS scheduled handler, real local D1 journal, OAuth read and write scopes and inactive webhook');
  console.log('PASS write/read tools, real local D1 data and refresh');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
