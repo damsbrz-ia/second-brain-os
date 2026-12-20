@@ -40,3 +40,8 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - Le commit V0.2 est présent sur main ; la modification README du propriétaire a été vérifiée sur GitHub.
 - Les captures Cloudflare montrent la version précédente active, branche main et builds activés. Les contrôles HTTP distants sur le document de découverte OAuth renvoient toujours 404 au dernier test.
 - PR de documentation et clarification du binding KV préparée pour déclencher un nouveau build après fusion. Aucun changement de comportement ni de données ; la PR ne prouve pas que le build fonctionnera. Déploiement et connexion ChatGPT toujours à valider.
+
+## 2026-12-21 — OAuth V0.2 en production
+- PR #1 fusionnée ; déploiement automatique non observé. Le propriétaire a déclenché un Deploy Hook sur main depuis iOS.
+- Contrôles HTTP distants réussis : /.well-known/oauth-authorization-server (200, issuer et endpoints OAuth), /.well-known/oauth-protected-resource/mcp (200, audience et scopes), /mcp sans jeton (401 et challenge WWW-Authenticate avec URL de découverte).
+- Aucune opération authentifiée ni écriture de données personnelles à ce stade. Installation dans ChatGPT, consentement et tests de lecture/écriture en attente. Le déclenchement GitHub automatique reste à diagnostiquer.
