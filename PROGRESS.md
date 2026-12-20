@@ -23,3 +23,9 @@ Créer le dépôt privé et D1 Free selon SETUP_IPHONE.md ; transférer le code 
 - Identifiant D1 fourni par le propriétaire, renseigné dans wrangler.toml. Le lien vers le compte Cloudflare et le nom de la base restent à confirmer par le déploiement réel.
 - Aucun secret dans GitHub. Le Worker, les migrations D1 distantes et les accès applicatifs restent à configurer et à tester.
 - Prochaines étapes : créer le Worker depuis ce dépôt privé, exécuter la migration et déployer, définir OWNER_TOKEN dans Variables and Secrets, tester sans données personnelles. Ne pas activer d'offre payante.
+
+## Mise à jour — premier déploiement Cloudflare
+- Capture du journal Cloudflare fournie par le propriétaire : build et déploiement réussis, bindings DB (second-brain-os-db) et ASSETS présents.
+- URL de production transmise : https://second-brain-os.d-bidalliersou.workers.dev.
+- Tests HTTP distants effectués : page, script, CSS et manifeste renvoient 200 ; /api/nodes, /api/session, /api/folders, /api/export?table=nodes et /mcp renvoient 401 sans clé ; un jeton volontairement invalide est également refusé (401). CSP, X-Content-Type-Options et Referrer-Policy observés.
+- Aucune donnée personnelle créée ni récupérée. Connexion authentifiée par OWNER_TOKEN, opérations D1 réelles sur iPhone, OAuth ChatGPT et restauration restent à valider. Aucun secret transmis dans GitHub ou ChatGPT.
