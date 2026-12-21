@@ -9,14 +9,14 @@ class E{
  constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.handlers={};this.style={};this.value='';this.textContent='';this.hidden=false;this.disabled=false;this.open=false;this.attrs={};this._classes=new Set();this.classList={toggle:(s,v)=>{const a=v??!this._classes.has(s);a?this._classes.add(s):this._classes.delete(s);return a},remove:s=>this._classes.delete(s)};}
  append(...nodes){this.children.push(...nodes)} replaceChildren(...nodes){this.children=nodes}
  addEventListener(name,fn){this.handlers[name]=fn} setAttribute(k,v){this.attrs[k]=v} showModal(){this.open=true} close(){this.open=false}
- querySelectorAll(){return []} focus(){} closest(){return null}
+ querySelectorAll(){return []} focus(){} closest(){return null} click(){}
  async fire(name){return (this.handlers[name]||this['on'+name])?.({preventDefault(){},target:this,key:''});}
 }
 function find(root,text){if(root.textContent===text)return root;for(const c of root.children||[]){const e=find(c,text);if(e)return e}}
 function contains(root,text){if(root.textContent?.includes(text))return true;return root.children?.some(c=>contains(c,text))}
 async function until(fn){for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,5));}throw Error('UI did not update')}
 test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aperçu et calendrier via Worker local',async()=>{
- const sql=new DatabaseSync(':memory:');for(const name of ['0001_init.sql','0003_automations.sql','0004_documents.sql'])sql.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
+ const sql=new DatabaseSync(':memory:');for(const name of ['0001_init.sql','0003_automations.sql','0004_documents.sql','0005_backup.sql'])sql.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
  const env={OWNER_TOKEN:'x'.repeat(48),DB:{prepare(q){return{bind(...p){const s=sql.prepare(q);return{async all(){return {results:s.all(...p)}},async first(){return s.get(...p)||null},async run(){return {meta:{changes:Number(s.run(...p).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};
  const actualFetch=async(path,opt={})=>worker.fetch(new Request('https://local.test'+path,{...opt,headers:{Authorization:'Bearer '+env.OWNER_TOKEN,...opt.headers}}),env);
  async function create(n){const r=await actualFetch('/api/nodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(n)});assert.equal(r.status,201);return r.json();}
@@ -49,5 +49,12 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  await find(ids['document-file'],'Joindre le fichier').fire('click');await until(()=>contains(ids['document-file'],'fixture.txt'));
  assert.ok(contains(ids['document-file'],'caractères indexés'));
  await ids.close.fire('click');ids.search.value='ecologie';await ids['search-btn'].fire('click');await until(()=>contains(ids.items,'Fixture document'));
+ const settings=find(ids.nav,'▰  Paramètres');assert.ok(settings);await settings.fire('click');await until(()=>contains(ids.dashboard,'Télécharger une sauvegarde chiffrée'));
+ const panel=ids.dashboard.children.find(e=>contains(e,'Télécharger une sauvegarde chiffrée'));assert.ok(panel);
+ const passwords=panel.children.filter(e=>e.type==='password');assert.equal(passwords.length,3);
+ passwords[0].value=passwords[1].value='phrase secrète locale de test';
+ let saved;const createUrl=URL.createObjectURL, revoke=URL.revokeObjectURL, timer=globalThis.setTimeout;
+ URL.createObjectURL=b=>{saved=b;return 'blob:local-test';};URL.revokeObjectURL=()=>{};globalThis.setTimeout=(fn,ms,...a)=>ms===30000?0:timer(fn,ms,...a);
+ try{await find(panel,'Télécharger une sauvegarde chiffrée').fire('click');assert.ok(saved);assert.equal(passwords[0].value,'');const input=panel.children.find(e=>e.type==='file');input.files=[saved];passwords[2].value='phrase secrète locale de test';await find(panel,'Vérifier la sauvegarde').fire('click');assert.ok(contains(panel,'Intégrité vérifiée'));}finally{URL.createObjectURL=createUrl;URL.revokeObjectURL=revoke;globalThis.setTimeout=timer;}
  }finally{Object.assign(globalThis,originals);sql.close();}
 });
