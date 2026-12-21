@@ -32,3 +32,27 @@ test('Galaxie : harnais Canvas, dessin, boutons et ouverture de fiche',async()=>
  find(root,'Alpha · Projets').handlers.click();tick();find(root,'Ouvrir la fiche').handlers.click();assert.equal(opened,'a');
  cleanup();assert.equal(frames.size,0);
 });
+test('V0.14 : ciblage caméra, géométrie réelle et plafond de pixels',async()=>{
+ const {buildGeometry,renderSize}=await import('../public/galaxy-webgl.mjs');
+ const nodes=[{id:'a',type:'project',importance:5},{id:'b',type:'knowledge',importance:2}],pos=new Map(nodes.map(n=>[n.id,coordinates(n)]));
+ const data={nodes,edges:[{source_id:'a',target_id:'b',status:'confirmed'},{source_id:'b',target_id:'a',status:'suggested'},{source_id:'a',target_id:'missing',status:'confirmed'}]};
+ const g=buildGeometry(data,pos,{project:'#ff923f',knowledge:'#65d9ff'},'a',new Set(['b']));
+ assert.equal(g.stars.length,18);assert.equal(g.stars[7],1);assert.equal(g.stars[17],1);assert.equal(g.confirmed.length,18);assert.equal(g.suggested.length,18);
+ const p=projectPoint(pos.get('a'),{yaw:1,pitch:.8,zoom:3.1,target:pos.get('a')},430,700);assert.equal(p.x,215);assert.equal(p.y,350);
+ for(const eco of [true,false]){const r=renderSize(1200,2400,3,eco);assert.ok(r.width*r.height<(eco?721000:1102000));assert.ok(r.dpr<=1.3);}
+ assert.equal(buildGeometry({nodes:[],edges:[]},pos,{}).stars.length,0);
+});
+test('V0.14 : cycle de rendu WebGL et libération des ressources',async()=>{
+ const {createWebGLRenderer,buildGeometry}=await import('../public/galaxy-webgl.mjs');
+ const calls=[],deleted=[];let id=0;
+ const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,ARRAY_BUFFER:5,STATIC_DRAW:6,FLOAT:7,BLEND:8,TRIANGLE_STRIP:9,POINTS:10,LINES:11,SRC_ALPHA:12,ONE:13,ONE_MINUS_SRC_ALPHA:14,
+ createShader:()=>++id,createProgram:()=>++id,createBuffer:()=>++id,getShaderParameter:()=>true,getProgramParameter:()=>true,getAttribLocation:(p,n)=>n==='a_quad'?0:1,getUniformLocation:()=>null,
+ deleteBuffer:x=>deleted.push(x),deleteProgram:x=>deleted.push(x),deleteShader:x=>deleted.push(x),drawArrays:(...a)=>calls.push(a)};
+ for(const name of ['shaderSource','compileShader','attachShader','linkProgram','bindBuffer','bufferData','enableVertexAttribArray','vertexAttribPointer','disableVertexAttribArray','viewport','disable','useProgram','uniform1f','uniform2f','uniform3f','enable','blendFunc'])gl[name]=()=>{};
+ const r=createWebGLRenderer({getContext:()=>gl});assert.ok(r);
+ const nodes=[{id:'a',type:'note',importance:3},{id:'b',type:'project',importance:4}],p=new Map(nodes.map(n=>[n.id,coordinates(n)]));
+ r.setScene(buildGeometry({nodes,edges:[{source_id:'a',target_id:'b',status:'confirmed'},{source_id:'a',target_id:'b',status:'suggested'}]},p,{}));
+ r.draw({camera:{yaw:0,pitch:1,zoom:1},width:430,height:700,dpr:1,time:0,origin:{x:0,y:0}});
+ assert.deepEqual(calls,[[9,0,4],[11,0,2],[11,0,2],[10,0,2]]);r.dispose();assert.equal(deleted.length,13);
+ assert.equal(createWebGLRenderer({getContext:()=>null}),null);
+});

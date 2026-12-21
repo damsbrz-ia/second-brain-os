@@ -39,7 +39,7 @@ function calendarRender(){
  $('items').replaceChildren();const visible=selectedDay?items.filter(n=>coversDay(n,selectedDay)):items;for(const n of visible)$('items').append(itemCard(n));if(!visible.length)$('items').append(make('div','Aucun rendez-vous dans les résultats chargés.','empty-state'));
 }
 function switchMonth(delta){calendarDate=new Date(Date.UTC(calendarDate.getUTCFullYear(),calendarDate.getUTCMonth()+delta,1));selectedDay=null;page=0;void load();}
-let viewRequest=null,galaxyCleanup=null;
+let viewRequest=null,galaxyCleanup=null,galaxyKnown=null;
 async function renderUsage(request,run){
  const root=panel('Consommation MCP','Estimation des tokens échangés avec Second Brain OS, pas des tokens internes de ChatGPT.');
  try{const data=await request('usage');requestCurrent(run);
@@ -96,7 +96,8 @@ async function load(append=false){
   root.append(make('p','Chargement des fiches et relations réelles…'),button('Actualiser',()=>load()));
   const data=await collectGalaxy(request);requestCurrent(run);
   root.replaceChildren(make('h2','Galaxie de la mémoire'),make('p','Glisse pour tourner dans l’espace, pince pour zoomer, touche une étoile pour explorer. Les liens en pointillés sont des suggestions.'),button('Actualiser',()=>load()));
-  galaxyCleanup=mountGalaxy(root,data,async id=>{try{if(!confirmDiscard())return;const node=await api('nodes/'+id);requestCurrent(run);await openEditor(node)}catch(e){if(run===sequence)status(e.message);}});return status('');
+  const newIds=galaxyKnown&&!data.partial?data.nodes.filter(n=>!galaxyKnown.has(n.id)).map(n=>n.id):[];galaxyKnown=data.partial?null:new Set(data.nodes.map(n=>n.id));
+  galaxyCleanup=mountGalaxy(root,data,async id=>{try{if(!confirmDiscard())return;const node=await api('nodes/'+id);requestCurrent(run);await openEditor(node)}catch(e){if(run===sequence)status(e.message);}},{newIds});return status('');
  }
  if(browse==='intelligence'&&!term){await renderIntelligence(request,run);return status('');}
  if(browse==='missions'&&!term){await renderMissionBoard(request,run);return status('');}

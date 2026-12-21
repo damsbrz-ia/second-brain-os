@@ -63,3 +63,12 @@ input,select,textarea{background:#15161a;border-color:#ffffff20}
 .galaxy-detail button,.galaxy-list button{margin:.25rem .25rem .25rem 0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
 .galaxy-list{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
 .galaxy-list h3,.galaxy-list p{flex-basis:100%}
+
+/* V0.14 — local WebGL environment, safe-area-aware immersive view. */
+.galaxy-stage{position:relative;min-width:0;background:#050610;border-radius:16px;overflow:hidden}
+.galaxy-stage canvas[hidden]{display:none}
+.galaxy-mode{color:#aaa4b9;font-size:.75rem;line-height:1.45;margin:.45rem 0}
+.galaxy-immersive{position:fixed;inset:0;z-index:90;overflow:auto;overscroll-behavior:contain;border:0;border-radius:0;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#060710}
+.galaxy-immersive .galaxy-canvas{height:65vh;height:65dvh;max-height:none;min-height:240px}
+.galaxy-immersive .galaxy-controls{position:sticky;top:0;padding:.5rem 0;background:#060710e8;z-index:1}
+@media(max-width:700px){.galaxy-controls button{min-height:42px}.galaxy-canvas{height:53vh;height:53dvh;min-height:260px}}
