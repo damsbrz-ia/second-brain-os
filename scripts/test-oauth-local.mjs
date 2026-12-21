@@ -170,5 +170,16 @@ try{
  assert.equal((await req('/api/memory-health')).status,401);
  const guestTools=(await (await rpc('tools/list',{},reader.tokens.access_token)).json()).result.tools;assert.ok(!guestTools.some(t=>['memory_health','memory_evolution'].includes(t.name)));
  console.log('PASS V0.15 real D1 memory health, Cron evolution, OAuth read and guest isolation');
+ const releaseWrite=await grant(true);
+ const release=await missionCall('create_release',{project_id:mp.id,version:'0.17',title:'Fixture version'},releaseWrite.access_token);
+ const proof=await missionCall('save_report',{node:{title:'Preuve locale',content:'Résultat local de test',project_id:mp.id}},releaseWrite.access_token);
+ const stage=await missionCall('validate_release_stage',{id:release.release.id,revision:release.release.revision,stage:'development',action:'validate',report_id:proof.id,reason:'Développement constaté localement',confirmed:true},releaseWrite.access_token);
+ assert.equal(stage.percent,33);
+ const releaseRead=await grant(true,'brain:read');
+ const releaseBoard=await missionCall('release_board',{project_id:mp.id},releaseRead.access_token);assert.equal(releaseBoard.versions[0].percent,33);
+ assert.ok((await (await rpc('tools/call',{name:'validate_release_stage',arguments:{id:stage.id,revision:stage.revision,stage:'tests',action:'validate',report_id:proof.id,reason:'Test',confirmed:true}},releaseRead.access_token)).json()).error);
+ assert.ok(!guestTools.some(t=>['release_board','create_release','validate_release_stage','release_history','project_progress_history','validate_roadmap_task'].includes(t.name)));
+ const progressHistory=await missionCall('project_progress_history',{project_id:mp.id},releaseRead.access_token);assert.ok(progressHistory.events.length>0);
+ console.log('PASS V0.17 OAuth D1 version, preuves, historique, lecture et isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}

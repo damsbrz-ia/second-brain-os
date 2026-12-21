@@ -39,3 +39,6 @@ Contrôles structurels automatiques et revue ciblée, cartographie des skills, c
 
 ### V0.16 — Obsidian
 Refonte graphique noir, graphite, blanc et accents orange, interface responsive et introduction WebGL locale (maillages 3D, disque d'accrétion procédural et repli 2D). Aucun changement de données ou de permissions, aucune migration. Voir [DESIGN_V016.md](DESIGN_V016.md).
+
+### V0.17 — Progression attestée
+Feuille de route par projet, versions à trois étapes avec rapports justificatifs et historique, clôture explicite des tâches ordinaires. Le compteur global conserve le calcul à partir des tâches réelles ; aucun ancien rapport n'est automatiquement validé. Voir [RELEASES_V017.md](RELEASES_V017.md). Pas de migration.

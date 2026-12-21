@@ -139,3 +139,6 @@ Extension du Cron existant : contrôles de qualité structurelle par lot de 25, 
 
 ## V0.16 — Obsidian
 Refonte visuelle de l'espace privé et collaboratif, navigation mobile flottante, hiérarchie, formulaires, contraste et styles cohérents, introduction WebGL en perspective (maillages volumétriques, disque lumineux, étoiles et distorsion procédurale). Repli 2D, arrêt automatique et réduction des animations préservés. 51 tests Node et rendu EGL/GLES2 des deux programmes réussis ; scénario OAuth/D1 local réussi. Aucun ancien projet importé, aucune dépense, aucune migration. Fusion, déploiement et vérification Safari/iPhone en attente. Voir DESIGN_V016.md.
+
+## V0.17 — Feuille de route et progression attestée
+Ajout du suivi des versions dans les fiches Projet : un identifiant par version, validations développement/tests/déploiement avec référence et révision de rapport, historique et réouverture. Clôture explicite des anciennes tâches avec justificatif. Recalcul global fondé sur les tâches ; historique reconstitué à partir du journal. 54 tests Node et scénario Wrangler dry-run/OAuth local réussis. Aucun ancien projet importé, aucune dépense ni migration. Fusion, déploiement, actualisation MCP et reprise des versions historiques avec preuves restent à réaliser. Voir RELEASES_V017.md.

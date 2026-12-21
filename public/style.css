@@ -137,3 +137,14 @@ dialog::backdrop{background:#000a;-webkit-backdrop-filter:blur(6px);backdrop-fil
 }
 @media(max-width:380px){header{gap:5px}header .brand-mark.small{display:none}header strong{font-size:10px}.topline h1{font-size:30px}.metric small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){button,a{transition:none!important}}
+
+/* V0.17 — evidence-driven release roadmap. */
+.release-stack{display:grid;gap:12px;margin:14px 0}
+.release-card{border:1px solid var(--line);border-radius:18px;background:var(--inset);padding:16px;min-width:0;overflow-wrap:anywhere}
+.release-card>strong{font-size:17px}
+.release-stage{display:grid;gap:6px;border-top:1px solid var(--line);padding:12px 0;margin-top:8px}
+.release-stage small{color:var(--muted);font-size:12px}
+.release-edit{margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:#1b1b1d}
+.release-edit summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--text);font-weight:600}
+.release-field{display:grid;gap:6px;font-size:13px;font-weight:550;margin:10px 0}
+.release-history{overflow-wrap:anywhere;font-size:13px}.release-history p{padding:8px 0;border-bottom:1px solid var(--line)}
