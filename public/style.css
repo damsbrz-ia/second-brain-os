@@ -185,3 +185,15 @@ dialog,.dialog-header,.dialog-actions{background:#17191e}
 @media(max-width:360px){header .secondary{font-size:.68rem;padding:6px}header strong{font-size:.65rem}header small{display:none}.galaxy-entry-copy small{font-size:.72rem}.galaxy-entry{padding:13px}.galaxy-entry-arrow{font-size:20px}.toolbar #search-btn,.toolbar #filter-toggle{padding:6px}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){header,#mobile-nav,.galaxy-immersive .galaxy-controls{background:#181b21;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:#ffffff55}.panel,.metric,.item{border-color:#ffffff4d}}
 @media(prefers-reduced-motion:reduce){button,a.secondary{transition:none!important;transform:none!important}.boot-caption{animation:none}}
+
+
+/* Mobile folder drawer: the list owns vertical scrolling, not the page. */
+@media(max-width:700px){
+ #sidebar{position:fixed;top:var(--sidebar-top,64px);bottom:auto;left:0;height:calc(100vh - var(--sidebar-top,64px));height:calc(100dvh - var(--sidebar-top,64px));min-height:0;max-height:none;align-self:stretch;overflow:hidden;padding:12px 12px max(16px,env(safe-area-inset-bottom));box-sizing:border-box;touch-action:pan-y pinch-zoom}
+ #sidebar.open{display:flex;flex-direction:column}
+ #sidebar .sidebar-head{flex:0 0 auto}
+ #sidebar #nav{display:block;flex:1 1 0;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;padding-bottom:16px}
+ #sidebar #nav button{touch-action:pan-y pinch-zoom;white-space:normal;overflow-wrap:anywhere}
+ /* Don't scale a folder row on finger-down: it doubles as the swipe surface. */
+ #sidebar #nav button:not(:disabled):active{transform:none}
+}

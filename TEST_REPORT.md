@@ -78,3 +78,6 @@ Isoler un environnement de test, lancer tests CI et migrations, vérifier 401 sa
 - `python scripts/test-galaxy-egl.py` : trois programmes compilés/liés, fond rendu et pixels contrôlés ; image locale inspectée. Les données réelles ne sont pas téléchargées pour cette inspection.
 - `npm run test:oauth` : build Wrangler à blanc et scénario Miniflare réel local OAuth/D1/KV réussis, permissions et versions inchangées.
 - Chromium local non exécutable (binaire absent). Aucun test visuel complet de l'interface, aucune mesure FPS ni test tactile Safari physique. À vérifier sur iPhone après fusion. Pas de test ni mutation de production lors de la refonte.
+
+## V0.17 — correctif menu mobile (22 décembre 2026)
+55/55 Node réussis ; le harnais UI contrôle le bouton, aria-expanded, la mesure de l'en-tête et la fermeture du menu lors de la navigation. Vérification syntaxique JS OK. CSS : hauteur dynamique bornée, liste interne overflow-y:auto et min-height:0, toucher vertical natif, styles limités à 700 px. Ce contrôle n'est pas une simulation de défilement Safari. Chromium absent, test iPhone réel restant : ouvrir le menu, glisser jusqu'aux Paramètres, remonter puis ouvrir un dossier ; répéter avec la barre Safari visible/masquée. Aucune manipulation de production.
