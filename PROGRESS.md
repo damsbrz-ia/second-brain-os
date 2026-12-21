@@ -114,3 +114,7 @@ Capture iPhone de Paramètres > Automatisations : premier lot le 21 décembre 20
 ## V0.8 · 21/12/2026
 - Correctifs de consentement MCP, validation des paramètres, extraits bornés et navigation plus robuste.
 - Validation locale documentée dans [AUDIT_V08.md](AUDIT_V08.md). Pas de fusion ni déploiement dans cette étape.
+
+## V0.9 · 21/12/2026
+- Invitations de 24 h à usage unique ; droits par espace, révocation, révisions et journal. REST et OAuth MCP invités n’accèdent pas au coffre.
+- Migration 0006 vérifiée localement. Pas de fusion ni migration distante exécutée.

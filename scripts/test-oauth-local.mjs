@@ -23,6 +23,8 @@ try{
  for(const line of readFileSync(new URL('../migrations/0004_documents.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  statement='';trigger=false;
  for(const line of readFileSync(new URL('../migrations/0005_backup.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ statement='';trigger=false;
+ for(const line of readFileSync(new URL('../migrations/0006_collaboration.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -55,8 +57,8 @@ try{
  const replay=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'approve',owner_key:OWNER}),400,'consumed consent');assert.match(await replay.text(),/SB-OAUTH-TRANSACTION/);
  const expired=await begin();await db.prepare('UPDATE oauth_consent SET expires_at=0').run();assert.equal((await postForm('/authorize',{handle:expired.handle,decision:'approve',owner_key:OWNER})).status,400);
  console.log('PASS login refusal, CSRF check, explicit deny');
- async function grant(write,scope){
-  const tx=await begin(scope);const form=new URLSearchParams({handle:tx.handle,decision:'approve',owner_key:OWNER,scope:'brain:read'});if(write)form.append('scope','brain:write');
+ async function grant(write,scope,key=OWNER){
+  const tx=await begin(scope);const form=new URLSearchParams({handle:tx.handle,decision:'approve',owner_key:key,scope:'brain:read'});if(write)form.append('scope','brain:write');
   const a=await checkStatus(await postForm('/authorize',form),302,'consent approved');const url=new URL(a.headers.get('location'));assert.equal(url.origin+url.pathname,callback);assert.equal(url.searchParams.get('state'),tx.state);assert.equal(url.searchParams.get('iss'),issuer);const code=url.searchParams.get('code');assert.ok(code);
   const token=await checkStatus(await postForm('/oauth/token',{grant_type:'authorization_code',client_id:client,code,redirect_uri:callback,code_verifier:tx.verifier,resource}),200,'token exchange');const tokens=await token.json();assert.ok(tokens.access_token&&tokens.refresh_token);return tokens;
  }
@@ -89,5 +91,32 @@ try{
  assert.equal(exported.rows[0].node_id,doc.id);
  assert.equal((await req('/api/backup/manifest',{headers:{Authorization:'Bearer '+rw.access_token}})).status,401);
  console.log('PASS owner-only local D1 backup manifest and export');
+ const shared=await (await checkStatus(await postJson('/api/shared/spaces',{label:'Partage isolé',kind:'project'},OWNER),201,'create shared space')).json();
+ const ns='/api/shared/spaces/'+shared.id;
+ const makeGuest=async (role)=>{
+  const invite=await (await checkStatus(await postJson(ns+'/access',{label:'Invité '+role,role},OWNER),201,'invite')).json();
+  const invited=await (await checkStatus(await postJson('/api/shared/redeem',{invitation:invite.invitation}),201,'redeem')).json();
+  const tokens=await grant(true,undefined,invited.key);
+  return {invite,invited,tokens};
+ };
+ const guest=await makeGuest('write');
+ const reader=await makeGuest('read');
+ const bearer=guest.tokens.access_token;
+ const ownerList=await (await rpc('tools/list',{},refreshed.access_token)).json();
+ assert.ok(ownerList.result.tools.some(x=>x.name==='get_node'));assert.ok(ownerList.result.tools.every(x=>!x.name.startsWith('shared_')));
+ const guestList=await (await rpc('tools/list',{},bearer)).json();
+ assert.ok(guestList.result.tools.some(x=>x.name==='shared_create_entry'));assert.ok(guestList.result.tools.every(x=>x.name.startsWith('shared_')));
+ const readerList=await (await rpc('tools/list',{},reader.tokens.access_token)).json();
+ assert.ok(readerList.result.tools.every(x=>x.annotations.readOnlyHint&&x.name.startsWith('shared_')));
+ const refused=await (await rpc('tools/call',{name:'get_node',arguments:{id:doc.id}},bearer)).json();assert.ok(refused.error);
+ const saved=await (await rpc('tools/call',{name:'shared_create_entry',arguments:{space_id:shared.id,title:'Essai partagé',content:'Fiche fictive'}},bearer)).json();
+ const v=JSON.parse(saved.result.content[0].text);assert.equal(v.space_id,shared.id);
+ assert.equal((await req('/api/nodes',{headers:{Authorization:'Bearer '+guest.invited.key}})).status,401);
+ assert.equal((await req(ns+'/access/'+guest.invite.id,{method:'DELETE',headers:{Authorization:'Bearer '+OWNER}})).status,200);
+ assert.equal((await rpc('tools/list',{},bearer)).status,401);
+ const afterRevoke=await postForm('/oauth/token',{grant_type:'refresh_token',client_id:client,refresh_token:guest.tokens.refresh_token,resource});
+ assert.equal(afterRevoke.status,400);
+ assert.equal((await rpc('tools/list',{},reader.tokens.access_token)).status,200);
+ console.log('PASS individual OAuth grants, separated toolsets, read-only permissions and revoked grant');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}

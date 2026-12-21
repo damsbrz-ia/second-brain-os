@@ -1,3 +1,4 @@
+import {collaboratorKey,collaboratorId} from './collaboration.mjs';
 import {OAuthProvider, AuthorizationError, OAuthError, insufficientScope, authorizationErrorRedirect} from '@cloudflare/workers-oauth-provider';
 import app, {safeEqual, oauthMcp} from './worker.mjs';
 import {CRON, maintain, githubWebhook} from './automations.mjs';
@@ -25,7 +26,7 @@ function ownToken(req,env){return safeEqual(bearer(req),env.OWNER_TOKEN);}
 function sameStamp(a,b){return safeEqual(a,b);}
 function consentHtml(details,handle){
  const mayWrite=details.scope.includes(WRITE);
- return `<p>Autorisation de connexion à ton second cerveau. Vérifie que tu viens bien d'ouvrir la connexion depuis ChatGPT.</p><div class="panel"><h2>${esc(details.clientName)}</h2><p>Le nom du client est déclaratif. Destination autorisée : <strong>${esc(details.redirectHost)}</strong>.</p><form method="post" action="/authorize" autocomplete="off"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="scope" value="${READ}"><p>Lecture : rechercher et consulter tes données.</p>${mayWrite?`<label class="check"><input type="checkbox" name="scope" value="${WRITE}"> Autoriser la création et la modification des données</label>`:''}<p>La connexion utilise des jetons de courte durée renouvelables. Tu peux couper tous les accès OAuth en changeant ta clé propriétaire.</p><label for="owner-key">Clé propriétaire Second Brain OS (OWNER_TOKEN)</label><input id="owner-key" name="owner_key" type="password" maxlength="512" autocomplete="off"><div class="dialog-actions"><button class="secondary" name="decision" value="deny" formnovalidate>Refuser</button><button class="primary" name="decision" value="approve">Autoriser</button></div></form></div>`;
+ return `<p>Autorisation de connexion à ton second cerveau. Vérifie que tu viens bien d'ouvrir la connexion depuis ChatGPT.</p><div class="panel"><h2>${esc(details.clientName)}</h2><p>Le nom du client est déclaratif. Destination autorisée : <strong>${esc(details.redirectHost)}</strong>.</p><form method="post" action="/authorize" autocomplete="off"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="scope" value="${READ}"><p>Lecture : rechercher et consulter tes données.</p>${mayWrite?`<label class="check"><input type="checkbox" name="scope" value="${WRITE}"> Autoriser la création et la modification des données</label>`:''}<p>Une clé d’invité ne donne accès qu’à son espace partagé. Le propriétaire peut révoquer cet accès depuis Collaboration.</p><label for="owner-key">Clé d’accès Second Brain OS (propriétaire ou invité)</label><input id="owner-key" name="owner_key" type="password" maxlength="512" autocomplete="off"><div class="dialog-actions"><button class="secondary" name="decision" value="deny" formnovalidate>Refuser</button><button class="primary" name="decision" value="approve">Autoriser</button></div></form></div>`;
 }
 // Synchronizer token: an unguessable, one-use form secret delivered only in same-origin HTML.
 // D1 atomically consumes it; the OAuth request is AES-GCM sealed using the form secret.
@@ -79,14 +80,18 @@ async function authorize(req,env){
    if(!handle||handle.length>1024)return page('<p>Demande expirée ou invalide.</p>',400);
    const decision=form.get('decision');
    if(!['approve','deny'].includes(decision))return page('<p>Validation du formulaire manquante. Relance la connexion et appuie sur Autoriser.</p><p>Diagnostic : <strong>SB-OAUTH-DECISION</strong></p>',400);
-   if(decision==='approve'&&!safeEqual(form.get('owner_key'),env.OWNER_TOKEN))return page('<p>Clé incorrecte. Utilise exactement la clé OWNER_TOKEN et recommence la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-KEY</strong></p>',403);
+   const key=form.get('owner_key');
+   const isOwner=decision==='approve'&&safeEqual(key,env.OWNER_TOKEN);
+   const member=decision==='approve'&&!isOwner?await collaboratorKey(env,key):null;
+   if(decision==='approve'&&!isOwner&&!member)return page('<p>Clé incorrecte ou accès révoqué. Vérifie ta propre clé et recommence la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-KEY</strong></p>',403);
    const request=await consumeFormConsent(env,handle);
    if(!request)return page('<p>Demande expirée, déjà utilisée ou invalide. Relance la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-TRANSACTION</strong></p>',400);
    if(request.redirectUri!==CALLBACK||request.responseType!=='code'||request.codeChallengeMethod!=='S256'||!request.codeChallenge)return page('<p>Client non autorisé.</p>',400);
    if(decision==='deny')return new Response(null,{status:302,headers:noStore(new Headers({Location:authorizationErrorRedirect(request,'access_denied')}))});
-   const selected=[READ];if(request.scope.includes(WRITE)&&form.getAll('scope').includes(WRITE))selected.push(WRITE);
-   const ownerStamp=await stamp(env);
-   const {redirectTo}=await oauth.completeAuthorization({request,userId:OWNER,metadata:{client:'ChatGPT'},scope:selected,props:{ownerStamp,userId:OWNER},revokeExistingGrants:true});
+   const selected=[READ];if((isOwner||member?.role==='write')&&request.scope.includes(WRITE)&&form.getAll('scope').includes(WRITE))selected.push(WRITE);
+   const userId=isOwner?OWNER:member.id;
+   const props=isOwner?{ownerStamp:await stamp(env),userId}:{userId};
+   const {redirectTo}=await oauth.completeAuthorization({request,userId,metadata:{client:'ChatGPT'},scope:selected,props,revokeExistingGrants:true});
    const headers=noStore();headers.set('Location',redirectTo);
    return new Response(null,{status:302,headers});
   }
@@ -122,13 +127,16 @@ function createProvider(issuer){
    if(!Array.isArray(redirects)||redirects.length!==1||redirects[0]!==CALLBACK)return {code:'invalid_redirect_uri',description:'Seul le rappel OAuth officiel ChatGPT est autorisé.'};
   },
   tokenExchangeCallback:async({env,props,userId,resource:aud})=>{
-   if(userId!==OWNER||aud!==resource||props?.userId!==OWNER||!sameStamp(props?.ownerStamp,await stamp(env)))throw new OAuthError('invalid_grant',{description:'Autorisation expirée ou révoquée.'});
+   const allowed=userId===OWNER?sameStamp(props?.ownerStamp,await stamp(env)):!!(await collaboratorId(env,userId));
+   if(aud!==resource||props?.userId!==userId||!allowed)throw new OAuthError('invalid_grant',{description:'Autorisation expirée ou révoquée.'});
   },
   apiHandler:{async fetch(req,env,ctx){
-   const current=await stamp(env);
-   if(!current||ctx.auth?.audience!==resource||ctx.props?.userId!==OWNER||!sameStamp(ctx.props?.ownerStamp,current))return json({error:'invalid_token'},401,{'WWW-Authenticate':`Bearer error="invalid_token", resource_metadata="${issuer}/.well-known/oauth-protected-resource/mcp"`});
+   const identity=ctx.props?.userId;
+   const member=identity&&identity!==OWNER?await collaboratorId(env,identity):null;
+   const allowed=identity===OWNER?sameStamp(ctx.props?.ownerStamp,await stamp(env)):!!member;
+   if(ctx.auth?.audience!==resource||!allowed)return json({error:'invalid_token'},401,{'WWW-Authenticate':`Bearer error="invalid_token", resource_metadata="${issuer}/.well-known/oauth-protected-resource/mcp"`});
    if(!ctx.auth.scope.includes(READ))return insufficientScope(ctx.auth,[READ]);
-   return oauthMcp(req,env,ctx.auth.scope.includes(WRITE)?'write':'read');
+   return oauthMcp(req,env,ctx.auth.scope.includes(WRITE)&&(!member||member.role==='write')?'write':'read',member);
   }},
   defaultHandler:{async fetch(req,env){
     const u=new URL(req.url);

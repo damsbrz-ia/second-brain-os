@@ -1,3 +1,4 @@
+import {ShareError,collaboratorKey,shareOwner,shareRoute,sharedTools} from './collaboration.mjs';
 import {validInput} from './mcp-input.mjs';
 import {DocumentError,uploadFile,fileInfo,downloadFile,ftsQuery,suggestedMemory} from './documents.mjs';
 import {automationStatus} from './automations.mjs';
@@ -99,7 +100,7 @@ toolset.push(['list_folders','Lister les dossiers et sous-dossiers',false,{},[],
 toolset.push(['get_project','Consulter un projet',false,{id:schemas.key},['id'],async(e,a)=>{const n=await getNode(e,a.id);if(n.type!=='project')fail(400,'Projet requis');return n;}],['get_skill','Consulter un skill',false,{id:schemas.key},['id'],async(e,a)=>{const n=await getNode(e,a.id);if(n.type!=='skill')fail(400,'Skill requis');return n;}],['update_project','Actualiser un projet avec sa revision',true,{id:schemas.key,node:schemas.node},['id','node'],async(e,a)=>{const n=await getNode(e,a.id);if(n.type!=='project')fail(400,'Projet requis');return updateNode(e,a.id,a.node);}]);
 const versions=['2025-03-26','2025-06-18','2025-11-25'];
 const inputSchema=([,,,properties,required])=>({type:'object',properties,required,additionalProperties:false});
-export async function mcp(req,env,s){
+export async function mcp(req,env,s,tools=toolset){
  if(req.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST','Cache-Control':'no-store'}});
  const protocol=req.headers.get('MCP-Protocol-Version');
  if(protocol&&!versions.includes(protocol))fail(400,'Version MCP non prise en charge');
@@ -112,22 +113,24 @@ export async function mcp(req,env,s){
  if(!obj(a)||a.jsonrpc!=='2.0'||typeof a.method!=='string'||!a.method||(rid!==undefined&&!validId))return error(-32600,'Invalid request',400);
  if(rid===undefined)return new Response(null,{status:202,headers:{'Cache-Control':'no-store'}});
  if(a.params!==undefined&&!obj(a.params))return error(-32602,'Invalid params');
- if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.8.0'},capabilities:{tools:{}}});
+ if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.9.0'},capabilities:{tools:{}}});
  if(a.method==='ping')return result({});
- if(a.method==='tools/list')return result({tools:toolset.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:false,openWorldHint:false}}))});
+ if(a.method==='tools/list')return result({tools:tools.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:false,openWorldHint:false}}))});
  if(a.method==='tools/call'){
-  const t=toolset.find(x=>x[0]===a.params?.name);
+  const t=tools.find(x=>x[0]===a.params?.name);
   if(!t)return error(-32602,'Unknown tool');
   if(t[2]&&s!=='write')return error(-32602,'Write permission required');
   const args=a.params.arguments===undefined?{}:a.params.arguments;
   if(!validInput(args,inputSchema(t)))return error(-32602,'Tool arguments do not match input schema');
   try{return result({content:[{type:'text',text:JSON.stringify(await t[5](env,args))}]});}
-  catch(e){return result({isError:true,content:[{type:'text',text:(e instanceof HttpError||e instanceof DocumentError)?e.message:'Erreur interne'}]});}
+  catch(e){return result({isError:true,content:[{type:'text',text:(e instanceof HttpError||e instanceof DocumentError||e instanceof ShareError)?e.message:'Erreur interne'}]});}
  }
  return error(-32601,'Method not found');
 }
 async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if(!p.startsWith('/api/')&&p!=='/mcp'){const resp=await env.ASSETS.fetch(req);const h=new Headers(resp.headers);h.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','no-referrer');return new Response(resp.body,{status:resp.status,headers:h});}
- const origin=req.headers.get('Origin');if(origin&&origin!==u.origin)fail(403,'Origine non autorisée');const s=scope(req,env);if(p==='/mcp')return mcp(req,env,s);if(m!=='GET')write(s);
+ const origin=req.headers.get('Origin');if(origin&&origin!==u.origin)fail(403,'Origine non autorisée');
+ if(p.startsWith('/api/shared/')){const k=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];const actor=owner(req,env)?shareOwner:await collaboratorKey(env,k);return shareRoute(req,env,actor,u,body,json);}
+ const s=scope(req,env);if(p==='/mcp')return mcp(req,env,s);if(m!=='GET')write(s);
  const doc=p.match(/^\/api\/nodes\/([^/]+)\/(file|file-download|suggestions)$/);
  if(doc){const node=await getNode(env,doc[1]);if(doc[2]==='file'&&m==='GET')return json(await fileInfo(env,node,true));if(doc[2]==='file'&&m==='POST')return json(await uploadFile(env,node,await body(req,720000)),201);if(doc[2]==='file-download'&&m==='GET')return json(await downloadFile(env,node));if(doc[2]==='suggestions'&&m==='GET')return json({suggestions:await suggestedMemory(env,node)});}
  if(p==='/api/overview'&&m==='GET')return json(await overview(env));
@@ -154,9 +157,9 @@ async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method
  if(expected&&(await first(env,'SELECT revision FROM backup_revision WHERE id=1')).revision!==expected)fail(409,'Les données ont changé : recommence la sauvegarde');
  return json({table,offset:off,rows});}
  fail(404,'Route inconnue');}
-export default {async fetch(req,env){try{return await route(req,env)}catch(e){if(e instanceof HttpError||e instanceof DocumentError)return json({error:e.message},e.status,e.status===401?{'WWW-Authenticate':'Bearer'}:{});console.error('Request failed:',e?.name||'Error');return json({error:'Erreur interne. Vérifie la configuration D1 et les secrets.'},500);}}};
+export default {async fetch(req,env){try{return await route(req,env)}catch(e){if(e instanceof HttpError||e instanceof DocumentError||e instanceof ShareError)return json({error:e.message},e.status,e.status===401?{'WWW-Authenticate':'Bearer'}:{});console.error('Request failed:',e?.name||'Error');return json({error:'Erreur interne. Vérifie la configuration D1 et les secrets.'},500);}}};
 
-export async function oauthMcp(req,env,scope){
- try { return await mcp(req,env,scope); }
+export async function oauthMcp(req,env,scope,actor){
+ try { return await mcp(req,env,scope,actor?sharedTools(actor):toolset); }
  catch(e){ return e instanceof HttpError?json({error:e.message},e.status):json({error:'Erreur interne'},500); }
 }
