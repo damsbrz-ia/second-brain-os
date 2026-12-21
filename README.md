@@ -22,3 +22,5 @@ npx wrangler dev
 ```
 Le code n’utilise aucun service payant ni API OpenAI. OAuth est issu du package officiel Cloudflare ; voir MCP_SETUP.md. Utiliser npm ci, puis npm run test:oauth pour les tests locaux isolés.
 <!-- Déploiement V0.2 OAuth -->
+
+V0.10 : sauvegarde chiffrée par espace collaboratif, restauration isolée et réduction des droits des membres. Voir [COLLABORATION.md](COLLABORATION.md). Migration 0007 avant déploiement ; aucune nouvelle ressource.
