@@ -6,9 +6,9 @@ import worker from '../src/worker.mjs';
 // Minimal DOM harness exercising the actual module with actual in-memory worker.
 // Not a rendering engine or Safari compatibility test.
 class E{
- constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.handlers={};this.style={};this.value='';this.textContent='';this.hidden=false;this.disabled=false;this.open=false;this.attrs={};this._classes=new Set();this.classList={toggle:(s,v)=>{const a=v??!this._classes.has(s);a?this._classes.add(s):this._classes.delete(s);return a},remove:s=>this._classes.delete(s)};}
+ constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.handlers={};this.style={setProperty:(k,v)=>this.style[k]=v};this.value='';this.textContent='';this.hidden=false;this.disabled=false;this.open=false;this.attrs={};this._classes=new Set();this.classList={toggle:(s,v)=>{const a=v??!this._classes.has(s);a?this._classes.add(s):this._classes.delete(s);return a},remove:s=>this._classes.delete(s)};}
  append(...nodes){this.children.push(...nodes)} replaceChildren(...nodes){this.children=nodes}
- addEventListener(name,fn){this.handlers[name]=fn} setAttribute(k,v){this.attrs[k]=v} showModal(){this.open=true} close(){this.open=false}
+ addEventListener(name,fn){this.handlers[name]=fn} setAttribute(k,v){this.attrs[k]=v} getAttribute(k){return this.attrs[k]??null} showModal(){this.open=true} close(){this.open=false}
  querySelectorAll(){return []} focus(){} closest(){return null} click(){}
  async fire(name){return (this.handlers[name]||this['on'+name])?.({preventDefault(){},target:this,key:''});}
 }
@@ -43,10 +43,10 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  ids.token.value=env.OWNER_TOKEN;
  await Promise.all([ids['login-form'].fire('submit'),ids['login-form'].fire('submit')]);
  assert.equal(sessionCalls,1);
- assert.equal(ids.app.hidden,false);assert.equal(ids['page-title'].textContent,'Accueil');assert.ok(contains(ids.dashboard,'Fixture projet'));assert.ok(contains(ids.dashboard,'Consommation MCP'));assert.ok(contains(ids.dashboard,'Cette semaine'));assert.ok(contains(ids.dashboard,'≈ 0'));
+ ids['app-header'].getBoundingClientRect=()=>({bottom:82.2});await ids['menu-btn'].fire('click');assert.equal(ids['menu-btn'].attrs['aria-expanded'],'true');assert.ok(ids.sidebar._classes.has('open'));assert.equal(ids.sidebar.style['--sidebar-top'],'83px');await ids['menu-btn'].fire('click');assert.equal(ids['menu-btn'].attrs['aria-expanded'],'false');assert.ok(!ids.sidebar._classes.has('open'));await ids['menu-btn'].fire('click');assert.equal(ids.app.hidden,false);assert.equal(ids['page-title'].textContent,'Accueil');assert.ok(contains(ids.dashboard,'Fixture projet'));assert.ok(contains(ids.dashboard,'Consommation MCP'));assert.ok(contains(ids.dashboard,'Cette semaine'));assert.ok(contains(ids.dashboard,'≈ 0'));
  const card=ids.dashboard.children.flatMap(x=>x.children).flatMap(x=>x.children).find(e=>e.tagName==='BUTTON'&&contains(e,'Fixture projet'));
  assert.ok(card);await card.fire('click');await until(()=>contains(ids.items,'Fixture tâche'));
- assert.equal(ids['page-title'].textContent,'Fixture projet');assert.ok(contains(ids.dashboard,'0 %'));
+ assert.ok(!ids.sidebar._classes.has('open'));assert.equal(ids['menu-btn'].attrs['aria-expanded'],'false');assert.equal(ids['page-title'].textContent,'Fixture projet');assert.ok(contains(ids.dashboard,'0 %'));
  const check=ids.items.children[0].children[0];await check.fire('click');await until(()=>contains(ids.dashboard,'100 %'));
  const t=await (await actualFetch('/api/nodes/'+task.id)).json();assert.equal(t.status,'done');
  await ids['node-new'].fire('click');await until(()=>!ids.save.disabled);
