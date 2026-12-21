@@ -127,3 +127,6 @@ Mémoire FTS contextuelle et budget d’extraits, variantes et historique des co
 
 ## V0.12 — 21 décembre 2026
 Ajout de l'ouverture cinématique Canvas 2D (pictogrammes génériques, cinq secondes, passage et réduction des animations), registre de missions sur tâches, workflows sur skills, rapports structurés, propositions de connaissances à approuver, tableau de suivi et statistiques MCP par type de mission. Migration additive 0009. Aucun ancien projet importé, aucune dépense engagée, aucune galaxie 3D. Voir MISSIONS_V012.md et TEST_REPORT.md. Déploiement production et vérification iPhone restent à réaliser après fusion.
+
+## V0.13 — 21 décembre 2026
+Sur demande explicite, ajout de la galaxie spatiale : projection 3D en Canvas, navigation tactile, zoom, vue 2D, sélection et filtres, liens confirmés/suggestions séparés, 3000 nœuds/6000 relations maximum et lecture paginée cohérente. Aucune donnée fictive. Intelligence : contexte lexical borné, priorités, divergences de mémoire, bilan quotidien SQL idempotent sur Cron existant (migration 0010), quatre outils MCP de lecture. 43 tests locaux réussis et scénario OAuth Miniflare réel local réussi. Pas de dépense ni d'import d'ancien projet. Voir TEST_REPORT.md ; test visuel réel et production après fusion.
