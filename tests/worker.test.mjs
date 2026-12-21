@@ -200,3 +200,35 @@ test('V0.7 export interrompt une collecte avec modification concurrente',async()
  const api=async(path)=>{const r=await call('/api/'+path);if(r.status!==200)throw Error(r.data.error);if(path.startsWith('export?')&&!changed){changed=true;await create(call,'note','Modification concurrente');}return r.data;};
  await assert.rejects(collectBackup(api),/ont changé/);
 });
+
+test('V0.8 MCP : contrat des arguments, notification sans écriture et version',async()=>{
+ const {call,env}=setup();
+ const rpc=(method,params={},id='req')=>call('/mcp','POST',{jsonrpc:'2.0',...(id===false?{}:{id}),method,params},env.WRITE_TOKEN);
+ assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.8.0');
+ const badType=await rpc('tools/call',{name:'search',arguments:{type:'autre'}});
+ assert.equal(badType.data.error.code,-32602);
+ const extra=await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Non',unexpected:true}}});
+ assert.equal(extra.data.error.code,-32602);
+ const nullInput=await rpc('tools/call',{name:'search',arguments:null});
+ assert.equal(nullInput.data.error.code,-32602);
+ const validNotification=await rpc('notifications/initialized',{},false);
+ assert.equal(validNotification.status,202);assert.equal(validNotification.data,'');
+ assert.equal((await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Pas de requête'}}},false)).status,202);
+ assert.deepEqual((await call('/api/nodes')).data,[]);
+ const malformed=await rpc('ping',{},[]);
+ assert.equal(malformed.status,400);assert.equal(malformed.data.id,null);
+ assert.equal((await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'ping'},env.WRITE_TOKEN,{'MCP-Protocol-Version':'bad'})).status,400);
+});
+test('V0.8 MCP : listes bornées et lecture complète par ID',async()=>{
+ const {call,env}=setup();
+ const rpc=async(name,args)=>JSON.parse((await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}},env.READ_TOKEN)).data.result.content[0].text);
+ const p=(await create(call,'project','Version légère',{content:'r'.repeat(1600),metadata:{large:'n'.repeat(5000)}})).data;
+ const n=(await create(call,'note','Contenu long',{project_id:p.id,content:'Mot distinctif '+ 'x'.repeat(55000),metadata:{large:'m'.repeat(5000)}})).data;
+ const listing=await rpc('search',{type:'note'});
+ assert.equal(listing[0].id,n.id);assert.equal(listing[0].content.length,1200);assert.equal(listing[0].content_truncated,true);assert.deepEqual(listing[0].metadata,{});
+ assert.equal((await rpc('get_node',{id:n.id})).content,n.content);
+ assert.equal((await rpc('search_memory',{q:'distinctif'})).results[0].id,n.id);
+ const ctx=await rpc('project_context',{id:p.id});
+ assert.equal(ctx.project.content_truncated,true);assert.equal(ctx.associated[0].content.length,1200);
+ assert.equal((await call('/api/nodes/'+p.id+'/context')).data.associated[0].content,n.content);
+});

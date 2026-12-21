@@ -1,4 +1,4 @@
-# Second Brain OS — V0.2.0
+# Second Brain OS · V0.8
 
 Nouvelle application personnelle indépendante, sans données de démonstration ni ancien projet. Interface noire et orange, mobile-first, dossiers et sous-dossiers, édition Markdown (source), API REST et serveur MCP OAuth 2.1 avec bibliothèque officielle Cloudflare.
 
@@ -6,9 +6,9 @@ Nouvelle application personnelle indépendante, sans données de démonstration 
 Lire SETUP_IPHONE.md en premier. Le code est conçu pour GitHub privé + Cloudflare Workers Static Assets + D1 (offre gratuite). Le dépôt et le Worker D1 dédiés sont créés. Le déploiement V0.2 ajoute le namespace KV dédié aux jetons OAuth. Ne jamais associer le Worker à un ancien dépôt ou à une ancienne base.
 
 ## État
-- Fondations applicatives et premiers modules d'organisation développés et testés localement avec SQLite.
-- Le déploiement V0.1 et l’ouverture de session Safari iPhone ont été constatés. OAuth V0.2 testé localement avec Miniflare ; liaison ChatGPT et restauration distante non testées.
-- Ne pas exposer de données réelles tant que les tests de déploiement et de sécurité ne sont pas réussis.
+- V0.8 propose un durcissement de l’accès MCP et des réponses plus légères, sans changer l’API REST.
+- Tests locaux et limites documentés dans [AUDIT_V08.md](AUDIT_V08.md). Ne pas confondre validation locale et validation en production sur iPhone.
+- Le dépôt peut être public : n’y ajoute jamais de clé, de sauvegarde ou de contenu personnel.
 
 ## Développement
 Node.js 22.13+ :

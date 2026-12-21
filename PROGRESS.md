@@ -110,3 +110,7 @@ Capture iPhone de Paramètres > Automatisations : premier lot le 21 décembre 20
 - Script de restauration locale vers une SQLite neuve exclusivement, contrôle de comptes, contraintes, références et intégrité, reconstruction FTS, conservation des fichiers et historique. Tests d'échec sur fichier altéré, mauvaise phrase, fichier de destination existant, contrainte violée, export concurrent et permissions.
 - D1 Time Travel natif (7 jours Free, backend production) = sauvegarde automatique interne ; copie indépendante manuelle. Aucune intégration ni dépense activée. La restauration distante reste une opération à autoriser et n'a pas été testée. Voir BACKUP.md pour iPhone et récupération.
 - 25 tests locaux réussis (dont harnais DOM export/vérification), Wrangler dry-run + OAuth/D1 Miniflare réussis. En attente de fusion, déploiement et test Safari. Aucun secret ni donnée personnelle de production manipulés ; aucun ancien projet connecté. Progression 10/15 avant validation.
+
+## V0.8 · 21/12/2026
+- Correctifs de consentement MCP, validation des paramètres, extraits bornés et navigation plus robuste.
+- Validation locale documentée dans [AUDIT_V08.md](AUDIT_V08.md). Pas de fusion ni déploiement dans cette étape.

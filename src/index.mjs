@@ -24,8 +24,8 @@ const bearer=req=>req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1]
 function ownToken(req,env){return safeEqual(bearer(req),env.OWNER_TOKEN);}
 function sameStamp(a,b){return safeEqual(a,b);}
 function consentHtml(details,handle){
- const requested=new Set(details.scope);
- return `<p>Autorisation de connexion à ton second cerveau. Vérifie que tu viens bien d'ouvrir la connexion depuis ChatGPT.</p><div class="panel"><h2>${esc(details.clientName)}</h2><p>Le nom du client est déclaratif. Destination autorisée : <strong>${esc(details.redirectHost)}</strong>.</p><form method="post" action="/authorize" autocomplete="off"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="scope" value="${READ}"><p>Lecture : rechercher et consulter tes données.</p><label class="check"><input type="checkbox" name="scope" value="${WRITE}" ${requested.has(WRITE)?'checked':''}> Autoriser la création et la modification des données</label><p>La connexion utilise des jetons de courte durée renouvelables. Tu peux couper tous les accès OAuth en changeant ta clé propriétaire.</p><label for="owner-key">Clé propriétaire Second Brain OS (OWNER_TOKEN)</label><input id="owner-key" name="owner_key" type="password" maxlength="512" autocomplete="off"><div class="dialog-actions"><button class="secondary" name="decision" value="deny" formnovalidate>Refuser</button><button class="primary" name="decision" value="approve">Autoriser</button></div></form></div>`;
+ const mayWrite=details.scope.includes(WRITE);
+ return `<p>Autorisation de connexion à ton second cerveau. Vérifie que tu viens bien d'ouvrir la connexion depuis ChatGPT.</p><div class="panel"><h2>${esc(details.clientName)}</h2><p>Le nom du client est déclaratif. Destination autorisée : <strong>${esc(details.redirectHost)}</strong>.</p><form method="post" action="/authorize" autocomplete="off"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="scope" value="${READ}"><p>Lecture : rechercher et consulter tes données.</p>${mayWrite?`<label class="check"><input type="checkbox" name="scope" value="${WRITE}"> Autoriser la création et la modification des données</label>`:''}<p>La connexion utilise des jetons de courte durée renouvelables. Tu peux couper tous les accès OAuth en changeant ta clé propriétaire.</p><label for="owner-key">Clé propriétaire Second Brain OS (OWNER_TOKEN)</label><input id="owner-key" name="owner_key" type="password" maxlength="512" autocomplete="off"><div class="dialog-actions"><button class="secondary" name="decision" value="deny" formnovalidate>Refuser</button><button class="primary" name="decision" value="approve">Autoriser</button></div></form></div>`;
 }
 // Synchronizer token: an unguessable, one-use form secret delivered only in same-origin HTML.
 // D1 atomically consumes it; the OAuth request is AES-GCM sealed using the form secret.
@@ -57,7 +57,7 @@ async function authorize(req,env){
    if(request.redirectUri!==CALLBACK||request.responseType!=='code'||request.codeChallengeMethod!=='S256'||!request.codeChallenge)return page('<p>Client ou protection PKCE non autorisés.</p>',400);
    const details=await oauth.describeConsent(request);
    if(details.redirectHost!=='chatgpt.com')return page('<p>Client non autorisé.</p>',400);
-   // Establish a top-level, first-party user interaction before issuing a secure consent cookie.
+   // Establish a top-level, first-party user interaction before rendering the one-use consent form.
    // This is a relative same-origin navigation, not a redirect to user-controlled input.
    const url=new URL(req.url);
    if(url.searchParams.get('sb_continue')!=='1'){
@@ -84,7 +84,7 @@ async function authorize(req,env){
    if(!request)return page('<p>Demande expirée, déjà utilisée ou invalide. Relance la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-TRANSACTION</strong></p>',400);
    if(request.redirectUri!==CALLBACK||request.responseType!=='code'||request.codeChallengeMethod!=='S256'||!request.codeChallenge)return page('<p>Client non autorisé.</p>',400);
    if(decision==='deny')return new Response(null,{status:302,headers:noStore(new Headers({Location:authorizationErrorRedirect(request,'access_denied')}))});
-   const selected=[READ];if(form.getAll('scope').includes(WRITE))selected.push(WRITE);
+   const selected=[READ];if(request.scope.includes(WRITE)&&form.getAll('scope').includes(WRITE))selected.push(WRITE);
    const ownerStamp=await stamp(env);
    const {redirectTo}=await oauth.completeAuthorization({request,userId:OWNER,metadata:{client:'ChatGPT'},scope:selected,props:{ownerStamp,userId:OWNER},revokeExistingGrants:true});
    const headers=noStore();headers.set('Location',redirectTo);
@@ -146,6 +146,8 @@ export default {
   const oauth=p==='/mcp'||p==='/authorize'||p.startsWith('/oauth/')||p.startsWith('/.well-known/oauth-');
   if(!oauth)return app.fetch(req,env);
   if(u.origin!==issuer)return json({error:'Origine OAuth non autorisée'},421);
+  const origin=req.headers.get('Origin');
+  if(p==='/mcp'&&origin!==null&&origin!==issuer&&origin!==new URL(CALLBACK).origin)return json({error:'Origine MCP non autorisée'},403);
   // Preserve the existing explicitly issued REST/MCP credentials. No unknown token can take this path.
   if(p==='/mcp'&&(ownToken(req,env)||safeEqual(bearer(req),env.WRITE_TOKEN)||safeEqual(bearer(req),env.READ_TOKEN)))return app.fetch(req,env);
   if(!env.OAUTH_KV)return json({error:'OAuth non configuré'},503);

@@ -30,18 +30,22 @@ try{
  assert.equal(pm.resource,resource);
  const anon=await checkStatus(await rpc('tools/list'),401,'MCP anonymous');assert.match(anon.headers.get('www-authenticate'),/resource_metadata/);
  assert.equal((await req('/api/nodes')).status,401);
+ const otherOrigin=await req('/mcp',{method:'POST',headers:{Origin:'https://other.invalid','Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'ping'})});assert.equal(otherOrigin.status,403);
  const bad=await postJson('/oauth/register',{redirect_uris:['https://attacker.invalid/callback'],token_endpoint_auth_method:'none'});assert.equal(bad.status,400);
  const registration=await checkStatus(await postJson('/oauth/register',{client_name:'ChatGPT test local',redirect_uris:[callback],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'}),201,'register');const client=(await registration.json()).client_id;assert.ok(client);
  const badAudience=await req('/authorize?'+new URLSearchParams({client_id:client,redirect_uri:callback,response_type:'code',scope:'brain:read',state:'test-state',code_challenge:'a'.repeat(43),code_challenge_method:'S256',resource:'https://unrelated.example/mcp'}));assert.ok([400,302].includes(badAudience.status));if(badAudience.status===302)assert.ok(new URL(badAudience.headers.get('location')).searchParams.get('error'));
  console.log('PASS discovery, challenge, registration allowlist, and audience rejection');
- async function begin(){
+ async function begin(scope='brain:read brain:write'){
   const verifier=randomBytes(32).toString('base64url'),challenge=createHash('sha256').update(verifier).digest('base64url'),state=randomBytes(12).toString('base64url');
-  const params={client_id:client,redirect_uri:callback,response_type:'code',scope:'brain:read brain:write',state,code_challenge:challenge,code_challenge_method:'S256',resource};
+  const params={client_id:client,redirect_uri:callback,response_type:'code',scope,state,code_challenge:challenge,code_challenge_method:'S256',resource};
   const intro=await checkStatus(await req('/authorize?'+new URLSearchParams(params)),200,'first-party start');
   assert.equal(intro.headers.getSetCookie().length,0);const introHtml=await intro.text();assert.match(introHtml,/Continuer vers l’autorisation/);assert.doesNotMatch(introHtml,/name="owner_key"/);
   const href=introHtml.match(/href="(\/authorize\?[^"]+)"/)?.[1].replace(/&#38;/g,'&');assert.ok(href);const next=new URL(href,issuer);assert.equal(next.origin,issuer);assert.equal(next.searchParams.get('state'),state);assert.equal(next.searchParams.get('sb_continue'),'1');
   const get=await checkStatus(await req(next.pathname+next.search),200,'authorize form');
-  const html=await get.text(),handle=html.match(/name="handle" value="([^"]+)"/)?.[1];assert.match(handle,/^[a-f0-9]{64}$/);assert.equal(get.headers.getSetCookie().length,0);return {verifier,state,handle};
+  const html=await get.text(),handle=html.match(/name="handle" value="([^"]+)"/)?.[1];assert.match(handle,/^[a-f0-9]{64}$/);assert.equal(get.headers.getSetCookie().length,0);
+  assert.doesNotMatch(html,/value="brain:write"[^>]*checked/);
+  if(scope==='brain:read')assert.doesNotMatch(html,/value="brain:write"/);
+  return {verifier,state,handle};
  }
  const denied=await begin();const wrongKey=await checkStatus(await postForm('/authorize',{handle:denied.handle,decision:'approve',owner_key:'bad-key'}),403,'wrong owner key');assert.match(await wrongKey.text(),/SB-OAUTH-KEY/);
  const noDecision=await checkStatus(await postForm('/authorize',{handle:denied.handle,owner_key:OWNER}),400,'missing decision');assert.match(await noDecision.text(),/SB-OAUTH-DECISION/);
@@ -51,12 +55,12 @@ try{
  const replay=await checkStatus(await postForm('/authorize',{handle:declined.handle,decision:'approve',owner_key:OWNER}),400,'consumed consent');assert.match(await replay.text(),/SB-OAUTH-TRANSACTION/);
  const expired=await begin();await db.prepare('UPDATE oauth_consent SET expires_at=0').run();assert.equal((await postForm('/authorize',{handle:expired.handle,decision:'approve',owner_key:OWNER})).status,400);
  console.log('PASS login refusal, CSRF check, explicit deny');
- async function grant(write){
-  const tx=await begin();const form=new URLSearchParams({handle:tx.handle,decision:'approve',owner_key:OWNER,scope:'brain:read'});if(write)form.append('scope','brain:write');
+ async function grant(write,scope){
+  const tx=await begin(scope);const form=new URLSearchParams({handle:tx.handle,decision:'approve',owner_key:OWNER,scope:'brain:read'});if(write)form.append('scope','brain:write');
   const a=await checkStatus(await postForm('/authorize',form),302,'consent approved');const url=new URL(a.headers.get('location'));assert.equal(url.origin+url.pathname,callback);assert.equal(url.searchParams.get('state'),tx.state);assert.equal(url.searchParams.get('iss'),issuer);const code=url.searchParams.get('code');assert.ok(code);
   const token=await checkStatus(await postForm('/oauth/token',{grant_type:'authorization_code',client_id:client,code,redirect_uri:callback,code_verifier:tx.verifier,resource}),200,'token exchange');const tokens=await token.json();assert.ok(tokens.access_token&&tokens.refresh_token);return tokens;
  }
- const ro=await grant(false);
+ const ro=await grant(true,'brain:read'); // l’écriture reste refusée si non demandée dans OAuth
  const roList=await (await checkStatus(await rpc('tools/list',{},ro.access_token),200,'read scope list')).json();assert.ok(roList.result.tools.length>0&&roList.result.tools.every(x=>x.annotations.readOnlyHint));
  const roWrite=await (await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'blocked'}}},ro.access_token)).json();assert.ok(roWrite.error);
  assert.equal((await req('/api/nodes',{headers:{Authorization:'Bearer '+ro.access_token}})).status,401);
