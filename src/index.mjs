@@ -1,6 +1,6 @@
 import {collaboratorKey,collaboratorId} from './collaboration.mjs';
 import {OAuthProvider, AuthorizationError, OAuthError, insufficientScope, authorizationErrorRedirect} from '@cloudflare/workers-oauth-provider';
-import app, {safeEqual, oauthMcp} from './worker.mjs';
+import app, {safeEqual, validOwnerKey, oauthMcp} from './worker.mjs';
 import {CRON, maintain, githubWebhook} from './automations.mjs';
 
 const PRODUCTION_ISSUER='https://second-brain-os.d-bidalliersou.workers.dev';
@@ -20,7 +20,7 @@ const page=(content,status=200,headers=new Headers())=>{
  const h=noStore(headers);h.set('Content-Type','text/html; charset=utf-8');
  return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Autoriser Second Brain OS</title><link rel="stylesheet" href="/style.css"></head><body><main class="login"><div class="brand-mark">✳</div><h1>Second Brain OS</h1>${content}</main></body></html>`,{status,headers:h});
 };
-async function stamp(env){if(typeof env.OWNER_TOKEN!=='string'||env.OWNER_TOKEN.length<32)return null;return [...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('second-brain-os:oauth:v1:'+env.OWNER_TOKEN)))].map(n=>n.toString(16).padStart(2,'0')).join('');}
+async function stamp(env){if(!validOwnerKey(env.OWNER_TOKEN,env))return null;return [...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('second-brain-os:oauth:v1:'+env.OWNER_TOKEN)))].map(n=>n.toString(16).padStart(2,'0')).join('');}
 const bearer=req=>req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
 function ownToken(req,env){return safeEqual(bearer(req),env.OWNER_TOKEN);}
 function sameStamp(a,b){return safeEqual(a,b);}
@@ -81,7 +81,7 @@ async function authorize(req,env){
    const decision=form.get('decision');
    if(!['approve','deny'].includes(decision))return page('<p>Validation du formulaire manquante. Relance la connexion et appuie sur Autoriser.</p><p>Diagnostic : <strong>SB-OAUTH-DECISION</strong></p>',400);
    const key=form.get('owner_key');
-   const isOwner=decision==='approve'&&safeEqual(key,env.OWNER_TOKEN);
+   const isOwner=decision==='approve'&&validOwnerKey(key,env);
    const member=decision==='approve'&&!isOwner?await collaboratorKey(env,key):null;
    if(decision==='approve'&&!isOwner&&!member)return page('<p>Clé incorrecte ou accès révoqué. Vérifie ta propre clé et recommence la connexion depuis ChatGPT.</p><p>Diagnostic : <strong>SB-OAUTH-KEY</strong></p>',403);
    const request=await consumeFormConsent(env,handle);
