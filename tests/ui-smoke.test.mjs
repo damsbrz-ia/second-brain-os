@@ -16,7 +16,7 @@ function find(root,text){if(root.textContent===text)return root;for(const c of r
 function contains(root,text){if(root.textContent?.includes(text))return true;return root.children?.some(c=>contains(c,text))}
 async function until(fn){for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,5));}throw Error('UI did not update')}
 test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aperçu et calendrier via Worker local',async()=>{
- const sql=new DatabaseSync(':memory:');for(const name of ['0001_init.sql','0003_automations.sql'])sql.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
+ const sql=new DatabaseSync(':memory:');for(const name of ['0001_init.sql','0003_automations.sql','0004_documents.sql'])sql.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
  const env={OWNER_TOKEN:'x'.repeat(48),DB:{prepare(q){return{bind(...p){const s=sql.prepare(q);return{async all(){return {results:s.all(...p)}},async first(){return s.get(...p)||null},async run(){return {meta:{changes:Number(s.run(...p).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};
  const actualFetch=async(path,opt={})=>worker.fetch(new Request('https://local.test'+path,{...opt,headers:{Authorization:'Bearer '+env.OWNER_TOKEN,...opt.headers}}),env);
  async function create(n){const r=await actualFetch('/api/nodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(n)});assert.equal(r.status,201);return r.json();}
@@ -40,5 +40,14 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  assert.ok(contains(ids['markdown-preview'],'<script>'));assert.ok(contains(ids['markdown-preview'],'texte'));
  await ids.editor.fire('submit');await until(()=>contains(ids.items,'Fixture nouvelle tâche'));assert.ok(contains(ids.dashboard,'50 %'));
  const cal=find(ids.nav,'◷  Calendrier');assert.ok(cal);await cal.fire('click');assert.ok(contains(ids['view-tools'],'Rendez-vous du mois'));assert.equal(ids['page-title'].textContent,'Calendrier');
+ const docs=find(ids.nav,'▰  Documents');assert.ok(docs);await docs.fire('click');
+ await ids['node-new'].fire('click');await until(()=>!ids.save.disabled);assert.equal(ids.type.value,'document');
+ ids.title.value='Fixture document';await ids.editor.fire('submit');await until(()=>contains(ids.items,'Fixture document'));
+ await ids.items.children[0].fire('click');await until(()=>!ids.save.disabled);
+ const fileInput=ids['document-file'].children.find(e=>e.tagName==='INPUT');assert.ok(fileInput);
+ fileInput.files=[{name:'fixture.txt',size:10,arrayBuffer:async()=>new TextEncoder().encode('Écologie unique').buffer}];
+ await find(ids['document-file'],'Joindre le fichier').fire('click');await until(()=>contains(ids['document-file'],'fixture.txt'));
+ assert.ok(contains(ids['document-file'],'caractères indexés'));
+ await ids.close.fire('click');ids.search.value='ecologie';await ids['search-btn'].fire('click');await until(()=>contains(ids.items,'Fixture document'));
  }finally{Object.assign(globalThis,originals);sql.close();}
 });
