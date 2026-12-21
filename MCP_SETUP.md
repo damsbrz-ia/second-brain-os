@@ -48,3 +48,5 @@ Ces outils exigent brain:read. Les anciennes autorisations restent inchangées. 
 V0.11 : actualiser les outils après migration 0008. mission_context accepte max_chars (1500–20000, défaut 12000), memory_review(id) expose des signaux et l’historique, memory_version(id, history_id) lit une version. Les deux nouveaux outils sont en lecture seule et réservés au coffre ; les invités n’en disposent pas. Voir MEMORY_V011.md pour la mesure estimative du trafic MCP.
 
 V0.12 : actualiser le plugin après migration 0009. Huit outils privés de missions et workflows, avec permissions lecture/écriture existantes. Voir [MISSIONS_V012.md](MISSIONS_V012.md) pour les paramètres, les rapports structurés et la validation explicite des propositions.
+
+V0.13 : actualiser le plugin après migration 0010. Quatre nouveaux outils en lecture seule, coffre privé uniquement : smart_prepare_mission, priority_board, memory_divergences, daily_digest. Les statistiques par mission restent des estimations. Voir INTELLIGENCE_GALAXY_V013.md.
