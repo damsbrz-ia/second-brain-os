@@ -82,3 +82,58 @@ input,select,textarea{background:#15161a;border-color:#ffffff20}
 .evolution-track{height:9px;border-radius:20px;overflow:hidden;background:#26202b}
 .evolution-track span{height:100%;display:block;background:linear-gradient(90deg,#ff994c,#f4c280);border-radius:20px}
 .galaxy-controls input[hidden]{display:none}
+
+/* V0.16 — Obsidian: neutral glass, editorial typography, warm accent.
+   Original interface; system font, no external assets or third-party requests. */
+:root{--bg:#09090a;--surface:#19191b;--line:#ffffff22;--muted:#b0b0b7;--text:#f5f5f7;--orange:#ff984e;--radius:22px;--control:#222224;--inset:#101011}
+body{background:radial-gradient(ellipse at 70% 0%,#25252750,transparent 58%),var(--bg);font-synthesis:none;letter-spacing:-.012em}
+a{color:var(--text);text-decoration:none}a.secondary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+button,input,textarea,select{border-radius:12px}button,.secondary{background:var(--control);border-color:var(--line);font-weight:550}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.primary{color:#14100d;background:#ff984e;box-shadow:inset 0 1px 0 #ffffff35;font-weight:650}
+@media(hover:hover){button:not(:disabled):hover,a.secondary:hover{border-color:#ffffff51;background:#303032}.primary:not(:disabled):hover{background:#ffb17a;color:#14100d}nav button:hover{background:#ffffff0b}}
+@media(prefers-reduced-motion:no-preference){button,a.secondary{transition:background .16s,border-color .16s,opacity .16s}button:not(:disabled):active{opacity:.76}}
+.brand-mark{background:linear-gradient(145deg,#353537,#111113);border:1px solid #ffffff37;color:var(--orange);box-shadow:inset 0 1px 1px #ffffff20,0 8px 28px #0005;font-variant-emoji:text}
+.eyebrow{color:var(--muted);font-size:11px;letter-spacing:.11em;font-weight:600}
+h1{font-size:clamp(34px,5vw,52px);font-weight:680;letter-spacing:-.055em;line-height:1.04}
+h2{font-weight:650;letter-spacing:-.035em}p{line-height:1.55}
+.login{max-width:460px;margin:9vh auto 0;padding:32px;position:relative}
+.login .brand-mark{width:72px;height:72px;margin-bottom:32px}.login h1{font-size:clamp(36px,6vw,48px)}
+#login-form{background:#19191b;border:1px solid var(--line);border-radius:24px;padding:22px;margin-top:30px;gap:12px}
+#login-form button{width:100%;margin-top:5px}.login a{display:inline-block;padding:12px 0;text-decoration:underline;text-underline-offset:4px}
+header{height:74px;padding:12px max(24px,env(safe-area-inset-left));background:#151517e8;border-color:#ffffff16;-webkit-backdrop-filter:blur(24px) saturate(115%);backdrop-filter:blur(24px) saturate(115%)}
+header strong{letter-spacing:.035em;font-weight:650;font-size:13px}header small{font-size:10px;letter-spacing:.06em}
+.layout{max-width:1600px;grid-template-columns:252px minmax(0,1fr)}
+aside{background:#131315;border:0;border-right:1px solid #ffffff13;padding:24px 12px;position:sticky;top:74px;max-height:calc(100dvh - 74px);overflow:auto;align-self:start}
+.sidebar-head{font-size:13px;font-weight:650;color:var(--muted);padding:0 10px 12px}
+nav button{color:#c9c9cf;font-weight:500;min-height:44px;padding:10px 12px;gap:10px}
+nav button.active{background:#303032;color:#fff;box-shadow:inset 3px 0 var(--orange);font-weight:600}
+#workspace{max-width:1150px;margin:0 auto;padding:40px 38px 80px}
+.topline{margin-bottom:28px}.toolbar{gap:8px;margin-bottom:8px}
+input,select,textarea,.toolbar input{background:#111113;border-color:#ffffff26;min-width:0}input::placeholder,textarea::placeholder{color:#9e9ea6;opacity:1}form label{color:#cfcfd5}
+.panel,.metric,.project-card,.item{background:linear-gradient(145deg,#242426,#19191b);border:1px solid #ffffff1a;box-shadow:inset 0 1px 0 #ffffff08,0 6px 20px #0002;-webkit-backdrop-filter:none;backdrop-filter:none}
+.panel{padding:24px;margin:16px 0}.panel h2{font-size:21px}.panel p{color:var(--muted)}.metric{padding:21px}.metric b{font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:-.05em}.stats{gap:12px}.section-title{font-size:22px;margin:32px 0 15px}
+.project-card{min-height:140px;padding:20px;border-radius:20px}.project-card strong{font-size:17px}.project-grid,.folder-grid{gap:12px}
+.state-chip{background:#ffffff0c;color:#dedee3;border-color:#ffffff26}.progress,.evolution-track{background:#3a3a3d}
+.progress span,.evolution-track span{background:var(--orange)}
+.quick-link,.pill,.task-check,.format-tools button{background:#262628;color:#f0f0f2;border-color:#ffffff20}
+.pill.active{color:var(--orange);background:#34281f;border-color:#ff984e65}.item{border-radius:18px;padding:16px;min-height:72px}.item-icon{color:#d5d5da;background:#ffffff0e;border:1px solid #ffffff12}.item-content small{color:var(--muted);line-height:1.45}
+.empty-state{background:#141416;border:1px dashed #ffffff26;padding:24px;text-align:center}.text-link{background:#252527;color:#ffb480}
+.markdown,.markdown pre,.document-text{background:#111113}.markdown code{background:#2c2c2f}.advanced{background:#151517}
+.month-grid{background:#151517;border-radius:18px}.day{background:#262628}.day.outside{color:#a1a1a8;background:#18181a}.day.selected{background:#ff984e;color:#17110c}
+dialog{background:#1b1b1d;border-color:#ffffff30;box-shadow:0 24px 100px #000b;border-radius:26px}
+dialog::backdrop{background:#000a;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#editor{padding:24px}.dialog-header,.dialog-actions{background:#1b1b1df5}.dialog-header{padding:8px 0}.dialog-actions{border-top:1px solid #ffffff16;padding-top:14px}
+.galaxy-panel,.galaxy-stage{background:#08080b;border-color:#ffffff22}.galaxy-canvas,.galaxy-detail{border-color:#ffffff22}.galaxy-mode,.galaxy-count{color:#c0c0c9}.galaxy-immersive{background:#08080b}.galaxy-immersive .galaxy-controls{background:#0d0d10ee}
+.boot-screen{background:#050508}.boot-screen canvas{object-fit:fill}.boot-caption{bottom:17%;gap:.6rem;text-shadow:0 2px 18px #000}.boot-caption span{color:#e0e0e5;font-size:.68rem;letter-spacing:.26em}.boot-caption strong{font-weight:620;font-size:clamp(24px,5vw,38px)}#boot-skip{background:#151519bb;border-color:#ffffff33;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom))}
+@media(max-width:700px){
+ header{height:64px;gap:8px;padding:8px max(12px,env(safe-area-inset-left))}.brand-mark.small{width:34px;height:34px;flex-shrink:0}header strong{font-size:11px}header small{font-size:8px}header .secondary{font-size:11px;padding:8px}header .icon-btn{padding:5px 10px}
+ .layout{grid-template-columns:1fr}aside{position:fixed;top:64px;max-height:none;background:#19191bf7;border-right:1px solid var(--line);padding-bottom:calc(74px + env(safe-area-inset-bottom))}#workspace{padding:28px max(16px,env(safe-area-inset-left)) calc(108px + env(safe-area-inset-bottom));width:100%}.topline{margin-bottom:20px}.topline h1{font-size:35px}.topline .primary{padding:12px 14px}
+ .toolbar{gap:6px}.toolbar #search-btn,.toolbar #filter-toggle{font-size:12px;padding:9px}.stats{gap:8px}.metric{padding:14px 10px}.metric b{font-size:26px}.metric small{font-size:11px}.panel{padding:20px 16px}.panel h2{font-size:20px}.project-card{min-height:125px;padding:14px}.project-card strong{font-size:15px}.item{padding:12px}.section-title{font-size:21px;margin-top:26px}
+ #mobile-nav{left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));border:1px solid #ffffff2a;border-radius:26px;background:#202023e8;padding:5px;box-shadow:0 12px 36px #0009;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+ #mobile-nav button{min-height:54px;border-radius:20px;color:#b9b9c1}#mobile-nav button.active{background:#3c3c40;color:#fff}#mobile-nav button.active small{color:#ffb27b}
+ .login{margin-top:7vh;padding:24px}#login-form{padding:18px}#editor{padding:16px}.dialog-actions{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+ .galaxy-controls button{min-height:44px}.boot-caption{bottom:19%}
+}
+@media(max-width:380px){header{gap:5px}header .brand-mark.small{display:none}header strong{font-size:10px}.topline h1{font-size:30px}.metric small{font-size:10px}}
+@media(prefers-reduced-motion:reduce){button,a{transition:none!important}}
