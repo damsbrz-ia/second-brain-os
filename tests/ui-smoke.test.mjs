@@ -22,6 +22,7 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  async function create(n){const r=await actualFetch('/api/nodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(n)});assert.equal(r.status,201);return r.json();}
  const p=await create({type:'project',title:'Fixture projet'});
  const task=await create({type:'task',title:'Fixture tâche',project_id:p.id,status:'planned'});
+ const proof=await create({type:'report',title:'Fixture preuve',project_id:p.id,content:'Résultat local'});
  const knowledge=await create({type:'knowledge',title:'Fixture connaissance',content:'ancien texte'});
  await actualFetch('/api/nodes/'+knowledge.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:1,content:'nouveau texte'})});
  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');const ids=Object.fromEntries([...html.matchAll(/<([a-z]+)[^>]*\bid="([^"]+)"/g)].map(m=>[m[2],new E(m[1])]));
@@ -52,6 +53,18 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  assert.equal(ids.type.value,'task');assert.equal(ids.project.value,p.id);ids.title.value='Fixture nouvelle tâche';ids.content.value='**texte** <script>';await ids['preview-toggle'].fire('click');
  assert.ok(contains(ids['markdown-preview'],'<script>'));assert.ok(contains(ids['markdown-preview'],'texte'));
  await ids.editor.fire('submit');await until(()=>contains(ids.items,'Fixture nouvelle tâche'));assert.ok(contains(ids.dashboard,'50 %'));
+ const releasePanel=ids.dashboard.children.find(e=>contains(e,'Versions et feuille de route'));assert.ok(releasePanel);
+ const versionForm=releasePanel.children.find(e=>contains(e,'＋ Planifier une version'));assert.ok(versionForm);
+ const versionInput=versionForm.children.find(e=>e.textContent==='Version').children[0],nameInput=versionForm.children.find(e=>e.textContent==='Intitulé').children[0];versionInput.value='0.17';nameInput.value='Fixture version';
+ await find(versionForm,'Créer la version').fire('click');await until(()=>contains(ids.dashboard,'V0.17 — Fixture version'));
+ const rv=await (await actualFetch('/api/releases?project_id='+p.id)).json();assert.equal(rv.versions[0].percent,0);assert.equal(rv.counts.total,1);
+ const releaseCard=ids.dashboard.children.flatMap(e=>e.children).flatMap(e=>e.children).find(e=>contains(e,'V0.17 — Fixture version')&&contains(e,'Valider cette étape'));assert.ok(releaseCard);
+ const stageRow=releaseCard.children.find(e=>contains(e,'Valider cette étape'));const stageForm=stageRow.children.find(e=>contains(e,'Confirmer la validation'));
+ stageForm.children.find(e=>e.textContent==='Rapport du projet').children[0].value=proof.id;
+ stageForm.children.find(e=>e.textContent==='Justification').children[0].value='Résultat local constaté';
+ await find(stageForm,'Confirmer la validation').fire('click');await until(()=>contains(ids.dashboard,'33 %'));
+ assert.equal((await (await actualFetch('/api/releases?project_id='+p.id)).json()).versions[0].percent,33);
+ const historyButton=find(ids.dashboard,'Historique de la progression globale');assert.ok(historyButton);await historyButton.fire('click');assert.ok(contains(ids.dashboard,'15 dernières révisions'));
  const cal=find(ids.nav,'◷  Calendrier');assert.ok(cal);await cal.fire('click');assert.ok(contains(ids['view-tools'],'Rendez-vous du mois'));assert.equal(ids['page-title'].textContent,'Calendrier');
  ids.search.value='test-annulation';await ids['search-btn'].fire('click');
  const docs=find(ids.nav,'▰  Documents');assert.ok(docs);await docs.fire('click');
