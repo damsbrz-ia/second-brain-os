@@ -133,3 +133,6 @@ Sur demande explicite, ajout de la galaxie spatiale : projection 3D en Canvas, n
 
 ## V0.14 — 21 décembre 2026
 Moteur WebGL de galaxie immersive, environnement cosmique procédural, étoiles typées et liens réels, immersion, voyage caméra, pulse des nouvelles fiches observées en session, mode Éco/HD, pause, repli Canvas et liste. Aucun changement de schéma ni nouvelles ressources. 45/45 tests Node réussis ; compilation et lien des trois programmes GLSL sur EGL/GLES2 et rendu de pixels du fond vérifiés ; scénario OAuth/D1 local réussi. Vérification Safari/iPhone et déploiement après fusion. Aucun ancien projet importé, aucune dépense.
+
+## V0.15 — Mémoire autonome
+Extension du Cron existant : contrôles de qualité structurelle par lot de 25, revue paginée en direct et cartographie des skills, instantanés quotidiens agrégés (migration 0011), filtre de dates de création de la galaxie et couverture du contexte de mission. 48 tests locaux et scénario OAuth/Miniflare D1/KV réussis. Aucun ancien projet importé, aucune nouvelle dépense engagée. Vérification du déploiement, Cron distant et iPhone après fusion. Voir MEMORY_V015.md et TEST_REPORT.md.

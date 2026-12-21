@@ -56,3 +56,10 @@ test('V0.14 : cycle de rendu WebGL et libération des ressources',async()=>{
  assert.deepEqual(calls,[[9,0,4],[11,0,2],[11,0,2],[10,0,2]]);r.dispose();assert.equal(deleted.length,13);
  assert.equal(createWebGLRenderer({getContext:()=>null}),null);
 });
+test('V0.15 : évolution de galaxie, fuseau Paris et liens actuels entre fiches retenues',async()=>{
+ const {creationDay}=await import('../public/galaxy.mjs');
+ assert.equal(creationDay('2026-12-20T23:30:00Z'),'2026-12-21');assert.equal(creationDay('invalid'),'');
+ const data={nodes:[{id:'a',title:'A',type:'note',created_at:'2026-12-19T23:00:00Z'},{id:'b',title:'B',type:'skill',created_at:'2026-12-20T23:30:00Z'}],edges:[{source_id:'a',target_id:'b',status:'confirmed'}]};
+ assert.equal(visibleGraph(data,{until:'2026-12-20'}).nodes[0].id,'a');assert.equal(visibleGraph(data,{until:'2026-12-20'}).edges.length,0);
+ assert.equal(visibleGraph(data,{since:'2026-12-21'}).nodes[0].id,'b');assert.equal(visibleGraph(data,{until:'2026-12-21'}).edges.length,1);
+});

@@ -1,3 +1,4 @@
+import {reviewColumns,reviewFlags} from './memory-autonomy.mjs';
 // Aucune requête externe ni modèle payant ; SQL borné et idempotent.
 export const CRON='7 * * * *';
 const HOUR=3600000;
@@ -11,7 +12,7 @@ export async function maintain(env,scheduledTime){
  await env.DB.prepare(`
  WITH previous AS (SELECT coalesce((SELECT cursor FROM automation_runs ORDER BY slot DESC LIMIT 1),'') AS cursor),
  page AS MATERIALIZED (
- SELECT n.id,n.type,n.title,n.updated_at,n.project_id,n.status,n.tags,n.metadata
+ SELECT n.id,n.type,n.title,n.updated_at,n.project_id,n.status,n.tags,n.metadata,n.content
  FROM nodes n WHERE n.id>(SELECT cursor FROM previous) AND n.deleted_at IS NULL ORDER BY n.id LIMIT 25
  ), flags AS (
  SELECT n.id,n.type,
@@ -22,14 +23,15 @@ export async function maintain(env,scheduledTime){
  AND NOT EXISTS(SELECT 1 FROM relations r WHERE r.source_id=n.id AND r.target_id=p.id AND r.type='belongs_to')) AS missing_link,
  EXISTS(SELECT 1 FROM relations r JOIN nodes t ON t.id=r.target_id WHERE r.source_id=n.id
  AND r.type='shared_tag' AND r.status='suggested' AND t.deleted_at IS NULL
- AND NOT EXISTS(SELECT 1 FROM json_each(n.tags) a JOIN json_each(t.tags) b ON a.value=b.value)) AS stale_suggestion
+ AND NOT EXISTS(SELECT 1 FROM json_each(n.tags) a JOIN json_each(t.tags) b ON a.value=b.value)) AS stale_suggestion,
+ ${reviewColumns}
  FROM page n
  )
  INSERT OR IGNORE INTO automation_runs(slot,completed_at,cursor,scanned,findings)
  SELECT ?,?,CASE WHEN (SELECT count(*) FROM page)<25 THEN '' ELSE (SELECT max(id) FROM page) END,
  (SELECT count(*) FROM page),
- coalesce((SELECT json_group_array(json_object('id',id,'type',type,'stale',stale,'past_appointment',past_appointment,'duplicate',duplicate,'missing_link',missing_link,'stale_suggestion',stale_suggestion))
- FROM flags WHERE stale OR past_appointment OR duplicate OR missing_link OR stale_suggestion),'[]')
+ coalesce((SELECT json_group_array(json_object('id',id,'type',type,'stale',stale,'past_appointment',past_appointment,'duplicate',duplicate,'missing_link',missing_link,'stale_suggestion',stale_suggestion,${Object.keys(reviewFlags).map(k=>"'"+k+"',"+k).join(',')}))
+ FROM flags WHERE stale OR past_appointment OR duplicate OR missing_link OR stale_suggestion OR ${Object.keys(reviewFlags).join(" OR ")}),'[]')
  WHERE ? > coalesce((SELECT max(slot) FROM automation_runs),-1)
  `).bind(stale,at,slot,at,slot).run();
 }

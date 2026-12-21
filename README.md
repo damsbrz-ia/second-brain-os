@@ -33,3 +33,6 @@ V0.13 : [Intelligence et galaxie de mémoire](INTELLIGENCE_GALAXY_V013.md). Proj
 
 ### V0.14 — Galaxie immersive
 Moteur WebGL local, décor cosmique procédural et étoiles/relations réelles, mode immersion, voyage caméra, Éco/HD, pause et secours Canvas 2D. Aucune migration supplémentaire. [Guide et vérification iPhone](GALAXY_V014.md).
+
+### V0.15 — Mémoire autonome
+Contrôles structurels automatiques et revue ciblée, cartographie des skills, couverture de mission, instantanés quotidiens et filtres temporels de galaxie. Migration additive 0011. [Guide et limites](MEMORY_V015.md).
