@@ -38,3 +38,14 @@ input,select,textarea{background:#15161a;border-color:#ffffff20}
 .document-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;line-height:1.55;font-size:.9rem;background:#141417;padding:1rem;border-radius:12px} #document-file,#memory-suggestions{margin-top:1rem} #document-file input[type=file]{max-width:100%;margin:.6rem 0}
 
 .usage-stats{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}.usage-stats .metric b{font-size:clamp(18px,4vw,28px);overflow-wrap:anywhere}.usage-stats .metric small{display:block;overflow-wrap:anywhere;line-height:1.45}.usage-stats .metric:last-child{grid-column:auto}
+
+/* V0.12: standalone cinematic boot, no private content or network. */
+.boot-screen{position:fixed;inset:0;z-index:9999;background:#070608;color:#fff;isolation:isolate;overflow:hidden}
+.boot-screen[hidden]{display:none}
+.boot-screen canvas{position:absolute;inset:0;width:100%;height:100%}
+.boot-caption{position:absolute;left:1rem;right:1rem;bottom:20%;text-align:center;display:grid;gap:.65rem;pointer-events:none}
+.boot-caption span{color:#ff994c;font-size:.73rem;letter-spacing:.28em;font-weight:700}
+.boot-caption strong{font-size:clamp(1.3rem,5vw,2rem);font-weight:550;letter-spacing:-.04em}
+#boot-skip{position:absolute;bottom:max(2rem,env(safe-area-inset-bottom));right:1rem;font-size:.85rem}
+.mission-form{display:grid;gap:.75rem;margin-top:1rem}
+.mission-form label{display:grid;gap:.35rem}
