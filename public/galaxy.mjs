@@ -26,8 +26,10 @@ export async function collectGalaxy(request,{maxNodes=3000,maxEdges=6000}={}){
  const edges=raw.filter(e=>ids.has(e.source_id)&&ids.has(e.target_id));
  return {nodes,edges,partial:partial||edges.length!==raw.length,revision};
 }
-export function visibleGraph(data,{type='',query='',suggestions=false}={}){
- const q=query.trim().toLocaleLowerCase('fr'),nodes=data.nodes.filter(n=>(!type||n.type===type)&&(!q||n.title.toLocaleLowerCase('fr').includes(q))),ids=new Set(nodes.map(n=>n.id));
+const parisFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
+export function creationDay(value){const d=new Date(value);if(!value||!Number.isFinite(d.getTime()))return '';const p=Object.fromEntries(parisFormatter.formatToParts(d).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
+export function visibleGraph(data,{type='',query='',suggestions=false,until='',since=''}={}){
+ const q=query.trim().toLocaleLowerCase('fr'),nodes=data.nodes.filter(n=>(!type||n.type===type)&&(!q||n.title.toLocaleLowerCase('fr').includes(q))&&(!until||creationDay(n.created_at)&&creationDay(n.created_at)<=until)&&(!since||creationDay(n.created_at)>=since)),ids=new Set(nodes.map(n=>n.id));
  return {nodes,edges:data.edges.filter(e=>ids.has(e.source_id)&&ids.has(e.target_id)&&(e.status==='confirmed'||suggestions&&e.status==='suggested'))};
 }
 export function mountGalaxy(root,data,open,{newIds=[]}={}){
@@ -37,6 +39,9 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
  const tools=el('div',undefined,'galaxy-controls'),canvas=el('canvas',undefined,'galaxy-canvas'),detail=el('div',undefined,'galaxy-detail'),list=el('div',undefined,'galaxy-list'),counts=el('p',undefined,'galaxy-count'),legend=el('div',undefined,'galaxy-legend');
  const select=el('select');select.setAttribute('aria-label','Type de mémoire');for(const [v,label] of [['','Toutes les mémoires'],...Object.entries(LABELS)]){const o=el('option',label);o.value=v;select.append(o);}
  const search=el('input');search.type='search';search.placeholder='Filtrer par titre';search.setAttribute('aria-label','Filtrer les étoiles');
+ const timeFilter=el('select');timeFilter.setAttribute('aria-label','Période de création');for(const [v,label] of [['','Toutes les dates'],['7','7 derniers jours'],['30','30 derniers jours'],['cutoff','Jusqu’à une date']]){const o=el('option',label);o.value=v;timeFilter.append(o);}
+ const cutoff=el('input');cutoff.type='date';cutoff.setAttribute('aria-label','Date limite de création (Paris)');cutoff.max=creationDay(new Date());cutoff.value=cutoff.max;cutoff.hidden=true;
+ const timeNote=el('p','Filtre des fiches encore présentes selon leur date de création (Paris). Les liens sont ceux d’aujourd’hui, pas une reconstruction du passé.','galaxy-mode');
  const camera={yaw:.22,pitch:1.04,zoom:1.55,flat:false,target:{x:0,y:0,z:0}};let selected=null,filter={},frame=0,dead=false,hit=[],width=0,height=0,scene={nodes:[],edges:[]},ctx=null;
  try{ctx=canvas.getContext?.('2d')||null}catch{}
  const gpu=el('canvas',undefined,'galaxy-canvas'),stage=el('div',undefined,'galaxy-stage'),mode=el('p',undefined,'galaxy-mode');
@@ -59,21 +64,21 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
  const plus=btn('＋',()=>zoom(1.25)),minus=btn('−',()=>zoom(.8));plus.setAttribute('aria-label','Zoom avant');minus.setAttribute('aria-label','Zoom arrière');
  const suggestions=btn('Suggestions : masquées',()=>{filter.suggestions=!filter.suggestions;suggestions.textContent=filter.suggestions?'Suggestions : visibles':'Suggestions : masquées';refresh()});
  const immersiveButton=btn('Immersion',immersion),pause=btn(paused?'Animer':'Pause',()=>{paused=!paused;pause.textContent=paused?'Animer':'Pause';if(paused)flight=null;drawSoon()}),quality=btn('Éco',()=>{eco=!eco;quality.textContent=eco?'Éco':'HD';resize()});
- tools.append(select,search,plus,minus,reset,flat,suggestions,immersiveButton,pause,quality);root.append(tools,counts,mode);
+ tools.append(select,search,timeFilter,cutoff,plus,minus,reset,flat,suggestions,immersiveButton,pause,quality);root.append(tools,counts,mode,timeNote);
  if(!ctx)flat.disabled=true;
  if(ctx||renderer){stage.append(canvas,gpu);root.append(stage);sync();}else{root.append(el('p','Rendu graphique indisponible : utilise la liste des fiches.'));plus.disabled=minus.disabled=flat.disabled=reset.disabled=immersiveButton.disabled=pause.disabled=quality.disabled=true;}
  for(const [type,label] of Object.entries(LABELS)){const l=el('span',label,'galaxy-type');l.style.color=COLORS[type];legend.append(l);}
  root.append(legend,detail,list);
  function zoom(f){flight=null;camera.zoom=Math.max(.5,Math.min(5,camera.zoom*f));drawSoon();}
  function choose(n){selected=n;upload();detail.replaceChildren();if(!n){detail.append(el('p','Sélectionne une étoile ou une fiche.'));drawSoon();return;}
-  detail.append(el('strong',n.title),el('p',(LABELS[n.type]||n.type)+' · Importance '+n.importance+'/5'),btn('Ouvrir la fiche',()=>{if(immersive)immersion();open(n.id)}),btn('Voyager vers l’étoile',()=>travel(n)));
+  detail.append(el('strong',n.title),el('p',(LABELS[n.type]||n.type)+' · Importance '+n.importance+'/5'+(creationDay(n.created_at)?' · Créée le '+creationDay(n.created_at):'')),btn('Ouvrir la fiche',()=>{if(immersive)immersion();open(n.id)}),btn('Voyager vers l’étoile',()=>travel(n)));
   const neighbors=data.edges.filter(e=>e.source_id===n.id||e.target_id===n.id).filter(e=>e.status==='confirmed'||filter.suggestions&&e.status==='suggested');
   detail.append(el('p',neighbors.length+' relation(s) chargée(s)'));
   for(const e of neighbors.slice(0,12)){const other=data.nodes.find(x=>x.id===(e.source_id===n.id?e.target_id:e.source_id));if(other)detail.append(btn(other.title+' · '+(e.status==='suggested'?'suggestion':e.type),()=>choose(other)));}
   if(neighbors.length>12)detail.append(el('p','12 premières relations affichées ; ouvrir la fiche pour la suite.'));
   drawSoon();
  }
- function refresh(){filter.type=select.value;filter.query=search.value;scene=visibleGraph(data,filter);upload();counts.textContent=scene.nodes.length+' étoile(s) · '+scene.edges.length+' lien(s) visible(s) · '+data.nodes.length+' fiches chargées'+(data.partial?' · Chargement partiel (limites de sécurité)':'');
+ function refresh(){filter.type=select.value;filter.query=search.value;cutoff.hidden=timeFilter.value!=='cutoff';filter.until=timeFilter.value==='cutoff'?cutoff.value:'';const days=Number(timeFilter.value);const date=new Date(creationDay(new Date())+'T00:00:00Z');date.setUTCDate(date.getUTCDate()-Math.max(0,days-1));filter.since=days>0?date.toISOString().slice(0,10):'';scene=visibleGraph(data,filter);upload();counts.textContent=scene.nodes.length+' étoile(s) · '+scene.edges.length+' lien(s) visible(s) · '+data.nodes.length+' fiches chargées'+(data.partial?' · Chargement partiel (limites de sécurité)':'');
   if(selected&&!scene.nodes.some(n=>n.id===selected.id))choose(null);
   list.replaceChildren(el('h3','Fiches de la galaxie'),el('p',scene.nodes.length?'50 premières fiches filtrées au maximum ; affiner par titre.':'Aucune fiche correspondante.'));
   for(const n of scene.nodes.slice(0,50))list.append(btn(n.title+' · '+(LABELS[n.type]||n.type),()=>choose(n)));drawSoon();
@@ -98,7 +103,7 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
  function move(e){const old=pointers.get(e.pointerId);if(!old)return;const dist=pointers.size===2?distance():0,dx=e.clientX-old.x,dy=e.clientY-old.y;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){if(dist>0)zoom(distance()/dist);moved=true;}else if(pointers.size===1){if(Math.abs(dx)+Math.abs(dy)>2)moved=true;camera.yaw+=dx*.009;if(!camera.flat)camera.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,camera.pitch+dy*.009));drawSoon();}}
  function up(e){if(!pointers.has(e.pointerId))return;const was=pointers.size;pointers.delete(e.pointerId);if(!moved&&was===1&&e.type==='pointerup'){const r=active().getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,min=Infinity;for(const p of hit){const d=Math.hypot(p.x-x,p.y-y);if(d<Math.max(14,p.size)&&d<min){min=d;best=p.n;}}if(best)choose(best);}}
  function wheel(e){e.preventDefault();zoom(e.deltaY<0?1.12:.89);}
- select.addEventListener('change',refresh);search.addEventListener('input',refresh);
+ select.addEventListener('change',refresh);timeFilter.addEventListener('change',refresh);cutoff.addEventListener('change',refresh);search.addEventListener('input',refresh);
  for(const a of [canvas,gpu]){a.addEventListener('pointerdown',down);a.addEventListener('pointermove',move);a.addEventListener('pointerup',up);a.addEventListener('pointercancel',up);a.addEventListener('lostpointercapture',up);a.addEventListener('wheel',wheel,{passive:false});}
  gpu.addEventListener('webglcontextlost',lost);doc.addEventListener?.('visibilitychange',visibility);doc.addEventListener?.('keydown',onKey);
  const observer=(ctx||renderer)&&typeof win.ResizeObserver==='function'?new win.ResizeObserver(resize):null;if(observer)observer.observe(stage);else if(ctx||renderer)win.addEventListener('resize',resize);
