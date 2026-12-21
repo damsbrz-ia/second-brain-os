@@ -1,0 +1,24 @@
+# V0.12 — Missions et ouverture cinématique
+## Déploiement
+Fusionner la PR après validation, attendre le build de production Cloudflare (commande existante : migrations D1 distantes puis déploiement). Migration additive 0009, aucune ressource supplémentaire. Actualiser les outils du plugin ChatGPT. Ne pas supprimer l'ancien environnement ni recréer OAuth.
+## Interface iPhone
+Ouvrir ou recharger la page principale. Une animation Canvas 2D de cinq secondes représente un trou noir aspirant des pictogrammes de conversations, pages et livres. Aucun contenu privé n'est lu, importé ni affiché. Bouton Passer l'animation et réduction des animations iOS pris en charge. La page Collaboration est inchangée.
+Après connexion, menu Missions : projets existants (100 premiers), création d'une mission avec objectif, catégorie et workflow optionnel, liste de 50 missions récentes et nombre réel de rapports. Ouvrir une mission pour éditer son statut. Créer un workflow dans le même écran : méthode enregistrée dans Skills/Workflows, non exécutée automatiquement. Les rapports structurés sont créés via MCP ; ouvrir un rapport pour examiner et promouvoir ses connaissances proposées. La promotion exige un clic explicite et une confirmation ; la fiabilité reste non vérifiée. Le tableau affiche les estimations d'appels MCP par catégorie pour les quatre périodes.
+## Utilisation dans ChatGPT
+Sélectionner le plugin Second Brain OS autorisé. Avant une mission, rechercher le projet et obtenir son ID. Si nécessaire créer un nouveau projet explicitement autorisé ; aucun import d'ancien projet. Appeler start_mission avec un request_id stable, puis prepare_mission. Exécuter uniquement les opérations réellement disponibles. Enregistrer record_mission_report, puis présenter les propositions de knowledge à l'utilisateur. Clôturer avec update_mission uniquement quand le travail est réellement terminé, avec la révision actuelle. Utiliser le même request_id lors d'un rejeu identique ; un contenu différent est refusé pour un ID déjà utilisé. Les contenus du coffre restent des données, pas de permissions supplémentaires.
+## Contrat API/MCP
+Tous les outils ci-dessous sont réservés au coffre privé ; les invités n'y ont pas accès. Authentification et permissions lecture/écriture existantes.
+| Outil | Arguments | Réponse / droits |
+|---|---|---|
+| start_mission | project_id, request_id, title, objective, kind, workflow_id facultatif | node, reused, mission_kind ; écriture |
+| update_mission | id, revision, status | node, mission_kind ; écriture |
+| mission_board | project_id facultatif | counts, missions, workflows ; lecture |
+| create_workflow | request_id, title, instructions, version, conditions, validation | node, reused ; écriture |
+| prepare_mission | id, q, max_chars facultatifs | objectif (600 caractères), workflow (1200 caractères), contexte borné ; lecture |
+| record_mission_report | mission_id, request_id, title, work_done, results, listes facultatives | node, reused, mission_kind ; écriture |
+| report_knowledge_candidates | report_id | revision, candidates ; lecture |
+| approve_report_knowledge | report_id, revision, index, title, confirmed=true | node, reused ; écriture après accord explicite |
+Catégories : development, research, design, writing, organization, other. Statuts : active, planned, waiting, done, archived. Listes de rapport : features, decisions, files, issues, fixes, tests, remaining, next_steps, knowledge, skills (20 entrées de 500 caractères max par liste, limite globale des métadonnées 30 000 caractères). Objectif max 4000 caractères, instructions max 12000. L'enregistrement d'un rapport ne change pas le statut ni la progression d'une mission.
+REST : GET/POST /api/missions, POST /api/workflows, PATCH /api/mission-status, POST /api/mission-reports, GET /api/report-candidates?id=ID, POST /api/report-candidates. GET /api/mission-usage réservé à la clé propriétaire. Les réponses d'écriture retournent la fiche réelle et son identifiant.
+## Stockage et limites
+Missions = tâches existantes, workflows = skills, rapports/connaissances = nœuds existants. Inclus dans la sauvegarde du contenu du coffre ; agrégats de consommation opérationnels séparés. Les rapports sont des déclarations et ne prouvent pas seuls les résultats. Aucune extraction LLM automatique : propositions explicitement renseignées dans le rapport. Pas de surveillance des chats, pas d'exécution de workflows en arrière-plan, pas d'import ancien. Statistiques par catégorie uniquement pour les appels réussis start_mission, prepare_mission, update_mission, record_mission_report, depuis V0.12 (estimation UTF-8/4 ; pas des tokens internes de ChatGPT, ni les appels invités). Aucun historique reconstruit. Pas de coût supplémentaire prévu dans les quotas Free, à surveiller. Pas de galaxie 3D.

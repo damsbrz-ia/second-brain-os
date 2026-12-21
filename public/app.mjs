@@ -12,7 +12,7 @@ async function api(path,method='GET',data,signal){const r=await fetch('/api/'+pa
 function appendOptions(select,entries){select.replaceChildren();for(const [v,label] of entries){const o=make('option',label);o.value=v;select.append(o)}}
 const displayDate=iso=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(iso));
 function nav(){const n=$('nav');n.replaceChildren();const added=new Set();function add(name,id,sub=false){const b=button(name,()=>go(id),'');b.className=(view===id?'active ':'')+(sub?'sub':'');n.append(b);added.add(id);}
-add('⌂  Accueil','home');add('✓  Tâches','tasks');add('★  Favoris','favorites');add('◷  Calendrier','calendar');add('▣  Corbeille','trash');function descend(parent,depth=0){for(const f of folders.filter(f=>f.parent_id===parent&&!added.has(f.id))){add((depth?'↳  ':'▰  ')+f.name,f.id,depth>0);descend(f.id,depth+1)}}const order=['projects','knowledge','skills','appointments','documents','goals','decisions','reports','history','relations','settings'];for(const k of order){const f=folders.find(f=>f.id===k);if(f){add('▰  '+f.name,k);descend(k,1)}}descend(null);const mobile=$('mobile-nav');mobile.replaceChildren();for(const [symbol,label,id] of [['⌂','Accueil','home'],['◈','Projets','projects'],['✳︎','Savoir','knowledge'],['◷','Agenda','calendar']]){const b=button('',()=>go(id),view===id||view.startsWith(id+'-')||(id==='projects'&&view.startsWith('project:'))?'active':'');b.append(make('span',symbol),make('small',label));mobile.append(b)} }
+add('⌂  Accueil','home');add('✓  Tâches','tasks');add('◉  Missions','missions');add('★  Favoris','favorites');add('◷  Calendrier','calendar');add('▣  Corbeille','trash');function descend(parent,depth=0){for(const f of folders.filter(f=>f.parent_id===parent&&!added.has(f.id))){add((depth?'↳  ':'▰  ')+f.name,f.id,depth>0);descend(f.id,depth+1)}}const order=['projects','knowledge','skills','appointments','documents','goals','decisions','reports','history','relations','settings'];for(const k of order){const f=folders.find(f=>f.id===k);if(f){add('▰  '+f.name,k);descend(k,1)}}descend(null);const mobile=$('mobile-nav');mobile.replaceChildren();for(const [symbol,label,id] of [['⌂','Accueil','home'],['◈','Projets','projects'],['✳︎','Savoir','knowledge'],['◷','Agenda','calendar']]){const b=button('',()=>go(id),view===id||view.startsWith(id+'-')||(id==='projects'&&view.startsWith('project:'))?'active':'');b.append(make('span',symbol),make('small',label));mobile.append(b)} }
 async function refreshFolders(){folders=await api('folders');nav();}
 function writable(){return scope==='write'}
 async function go(id){view=id;searching=false;projectType='task';taskState='';$('tag-filter').value='';$('state-filter').value='';$('search').value='';$('type-filter').value='';$('sidebar').classList.remove('open');page=0;items=[];nav();await load();}
@@ -47,6 +47,29 @@ async function renderUsage(request,run){
  }root.append(metrics,make('p','Europe/Paris · semaine depuis lundi · depuis '+displayDate(data.started_at)+'. Mesure à partir de la V0.11, sans reprise de l’historique. Invités, échecs et conversations hors MCP exclus. Les compteurs peuvent être incomplets en cas d’erreur de journalisation.'),button('Actualiser les compteurs',()=>load()));
  }catch(e){if(run===sequence)root.append(make('p','Compteurs indisponibles : '+e.message));}
 }
+const missionKinds={development:'Développement',research:'Recherche',design:'Design',writing:'Rédaction',organization:'Organisation',other:'Autre'};
+async function renderMissionBoard(request,run){
+ const data=await request('missions');requestCurrent(run);
+ const root=panel('Suivi des missions',data.notice),metrics=make('div',undefined,'stats');
+ for(const [k,v] of Object.entries(statuses)){const m=make('div',undefined,'metric');m.append(make('small',v),make('b',String(data.counts.find(x=>x.status===k)?.total||0)));metrics.append(m)}root.append(metrics);
+ for(const n of data.missions){const line=make('div',undefined,'panel');line.append(relatedButton(n.id,n.title),make('p',n.project_title+' · '+missionKinds[n.mission_kind]+' · '+statuses[n.status]+' · '+n.reports+' rapport(s)'));root.append(line);}
+ if(!data.missions.length)root.append(make('p','Aucune mission enregistrée.'));
+ const workflows=panel('Workflows','Méthodes enregistrées, à appliquer par un assistant disposant des outils nécessaires.');
+ for(const w of data.workflows)workflows.append(relatedButton(w.id,w.title+' · '+(w.version||'Sans version')));
+ if(!data.workflows.length)workflows.append(make('p','Aucun workflow enregistré.'));
+ if(writable()){
+  const projects=await request('nodes?type=project&limit=100');requestCurrent(run);
+  const form=make('div',undefined,'mission-form');
+  const field=(root,label,tag='input')=>{const el=make(tag),l=make('label',label);l.append(el);root.append(l);return el};
+  const title=field(form,'Titre'),objective=field(form,'Objectif','textarea'),project=field(form,'Projet existant (100 premiers)','select'),kind=field(form,'Catégorie','select'),workflow=field(form,'Workflow facultatif','select');
+  appendOptions(project,[['','Choisir un projet'],...projects.map(p=>[p.id,p.title])]);appendOptions(kind,Object.entries(missionKinds));appendOptions(workflow,[['','Aucun'],...data.workflows.map(w=>[w.id,w.title])]);
+  const requestId=crypto.randomUUID(),create=button('Créer la mission',async()=>{create.disabled=true;try{await api('missions','POST',{request_id:requestId,title:title.value,objective:objective.value,project_id:project.value,kind:kind.value,workflow_id:workflow.value||undefined});await load()}catch(e){status(e.message);create.disabled=false}},'primary');
+  form.append(create);root.append(form);
+  const wf=make('div',undefined,'mission-form'),wt=field(wf,'Nom du workflow'),wi=field(wf,'Instructions','textarea'),wv=field(wf,'Version');wv.value='1.0';const wid=crypto.randomUUID();
+  const save=button('Créer le workflow',async()=>{save.disabled=true;try{await api('workflows','POST',{request_id:wid,title:wt.value,instructions:wi.value,version:wv.value});await load()}catch(e){status(e.message);save.disabled=false}},'primary');wf.append(save);workflows.append(wf);
+ }
+ if(isOwner){const stats=panel('MCP par catégorie de mission','Estimations des appels explicitement associés à une mission, depuis V0.12.');try{const u=await request('mission-usage');requestCurrent(run);for(const [k,l] of [['day','Aujourd’hui'],['week','Cette semaine'],['month','Ce mois'],['all_time','Depuis V0.12']]){const rows=u.totals[k];stats.append(make('h3',l));if(!rows.length)stats.append(make('p','Aucun appel enregistré.'));for(const r of rows)stats.append(make('p',missionKinds[r.kind]+' : ≈ '+(r.input_estimate+r.output_estimate).toLocaleString('fr-FR')+' tokens · '+r.calls+' appels'));}}catch(e){if(run===sequence)stats.append(make('p',e.message));}}
+}
 async function load(append=false){
  viewRequest?.abort();viewRequest=new AbortController();
  const signal=viewRequest.signal,request=path=>api(path,'GET',undefined,signal);
@@ -54,10 +77,11 @@ async function load(append=false){
  try{
  status('Chargement…');if(!append){$('dashboard').replaceChildren();$('items').replaceChildren();setTools();page=0;items=[];}
  $('more').hidden=true;const f=folders.find(f=>f.id===browse);
- const name=term?'Recherche':({home:'Accueil',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille'}[browse]||f?.name||'Projet');
+ const name=term?'Recherche':({home:'Accueil',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille',missions:'Missions'}[browse]||f?.name||'Projet');
  setPage(name, f?.parent_id?folders.find(x=>x.id===f.parent_id)?.name||'BIBLIOTHÈQUE':'ESPACE PERSONNEL');
- $('node-new').hidden=!writable()||['history','relations','settings','trash'].includes(browse)&&!term;
+ $('node-new').hidden=!writable()||['history','relations','settings','trash','missions'].includes(browse)&&!term;
  
+ if(browse==='missions'&&!term){await renderMissionBoard(request,run);return status('');}
  if(browse==='settings'&&!term){
   const a=await request('automations');requestCurrent(run);
   const p=panel('Accès et sauvegarde','Clé conservée en mémoire uniquement. D1 Time Travel : historique automatique et restauration manuelle à un point des 7 derniers jours sur Free (backend production). La copie indépendante doit être téléchargée et conservée séparément.');
@@ -72,7 +96,7 @@ async function load(append=false){
  if(browse==='home'&&!term&&!append){
   const data=await request('overview');requestCurrent(run);
   const metrics=make('div',undefined,'stats');for(const [label,val,id] of [['Projets',countRows(data.counts,'project'),'projects'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks'],['Connaissances',countRows(data.counts,'knowledge'),'knowledge']]){const card=button('',()=>go(id),'metric');card.append(make('small',label),make('b',String(val)));metrics.append(card)}$('dashboard').append(metrics);
-  const actions=make('div',undefined,'quick-actions');actions.append(quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'));$('dashboard').append(actions);
+  const actions=make('div',undefined,'quick-actions');actions.append(quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'));$('dashboard').append(actions);
   if(isOwner){await renderUsage(request,run);requestCurrent(run);}
   const projects=section('Projets récents');const tiles=make('div',undefined,'project-grid');for(const p of data.projects)tiles.append(projectCard(p));if(!data.projects.length)tiles.append(make('p','Aucun projet enregistré.'));projects.append(tiles);
   const agenda=section('Prochains rendez-vous');for(const a of data.upcoming)agenda.append(itemCard(a));if(!data.upcoming.length)agenda.append(make('p','Aucun rendez-vous à venir.'));
@@ -152,6 +176,11 @@ async function renderDocument(n,run){
 }
 async function renderReview(n,run){
  if(!['knowledge','skill','decision','report'].includes(n.type))return;
+ if(n.type==='report'){
+  try{const c=await api('report-candidates?id='+encodeURIComponent(n.id));if(run!==editorSequence)return;if(c.candidates.length){const p=make('div',undefined,'panel');p.append(make('h2','Connaissances proposées'),make('p',c.notice));$('memory-suggestions').append(p);for(const x of c.candidates){p.append(make('p',x.text));if(writable()){const b=button('Valider et enregistrer',async()=>{if(editorDirty)return $('editor-error').textContent='Enregistre le rapport avant validation.';if(!confirm('Enregistrer cette proposition comme connaissance non vérifiée ?'))return;const title=prompt('Titre de la connaissance',x.text.slice(0,80));if(!title)return;b.disabled=true;try{const r=await api('report-candidates','POST',{report_id:n.id,revision:c.revision,index:x.index,title,confirmed:true});b.textContent=r.reused?'Déjà enregistrée':'Enregistrée';}catch(e){$('editor-error').textContent=e.message;b.disabled=false}});p.append(b);}}}}
+  catch(e){if(run===editorSequence)$('memory-suggestions').append(make('p','Propositions indisponibles : '+e.message));}
+ }
+
  const root=$('memory-suggestions'),section=make('div',undefined,'panel');section.append(make('h2','Qualité et versions'));
  root.append(section);
  try{const data=await api('nodes/'+n.id+'/review');if(run!==editorSequence)return;

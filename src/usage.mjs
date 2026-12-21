@@ -6,10 +6,11 @@ export function periods(date=new Date()){
  const day=parisDay(date),monday=new Date(day+'T00:00:00Z');monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
  return {day,week:monday.toISOString().slice(0,10),month:day.slice(0,7)+'-01'};
 }
-export async function recordUsage(env,params,output,date=new Date()){
+export async function recordUsage(env,params,output,date=new Date(),kind=null){
  const i=utf8.encode(JSON.stringify(params)).length,o=utf8.encode(output).length;
- await env.DB.prepare(`INSERT INTO mcp_usage_daily VALUES(?,1,?,?,?,?)
- ON CONFLICT(day) DO UPDATE SET calls=calls+1,input_bytes=input_bytes+excluded.input_bytes,output_bytes=output_bytes+excluded.output_bytes,input_estimate=input_estimate+excluded.input_estimate,output_estimate=output_estimate+excluded.output_estimate`).bind(parisDay(date),i,o,Math.ceil(i/4),Math.ceil(o/4)).run();
+ const total=env.DB.prepare(`INSERT INTO mcp_usage_daily VALUES(?,1,?,?,?,?)
+ ON CONFLICT(day) DO UPDATE SET calls=calls+1,input_bytes=input_bytes+excluded.input_bytes,output_bytes=output_bytes+excluded.output_bytes,input_estimate=input_estimate+excluded.input_estimate,output_estimate=output_estimate+excluded.output_estimate`).bind(parisDay(date),i,o,Math.ceil(i/4),Math.ceil(o/4));
+ if(kind){const category=env.DB.prepare(`INSERT INTO mcp_mission_usage_daily VALUES(?,?,1,?,?) ON CONFLICT(day,kind) DO UPDATE SET calls=calls+1,input_estimate=input_estimate+excluded.input_estimate,output_estimate=output_estimate+excluded.output_estimate`).bind(parisDay(date),kind,Math.ceil(i/4),Math.ceil(o/4));await env.DB.batch([total,category]);}else await total.run();
 }
 export async function usageSummary(env,date=new Date()){
  const p=periods(date);
@@ -22,4 +23,12 @@ export async function usageSummary(env,date=new Date()){
   totals[name]={...s,total_estimate:s.input_estimate+s.output_estimate,from:from||parisDay(new Date(start.started_at))};
  }
  return {timezone:'Europe/Paris',started_at:start.started_at,through:p.day,method:'utf8_bytes_divided_by_4_per_payload',scope:'successful_private_mcp_tools',totals,notice:'Estimation des seuls échanges MCP réussis du coffre (arguments JSON et texte de résultat). Octets et appels mesurés ; aucun token interne ChatGPT, historique antérieur, échec, invité ou requête web compté. Pas un compteur de facturation. Une erreur de journalisation peut rendre ces chiffres incomplets.'};
+}
+
+export async function missionUsageSummary(env,date=new Date()){
+ const p=periods(date), totals={};
+ for(const [name,from] of Object.entries({...p,all_time:''})){
+  totals[name]=(await env.DB.prepare('SELECT kind,SUM(calls) AS calls,SUM(input_estimate) AS input_estimate,SUM(output_estimate) AS output_estimate FROM mcp_mission_usage_daily WHERE day>=? AND day<=? GROUP BY kind ORDER BY kind').bind(from,p.day).all()).results;
+ }
+ return {timezone:'Europe/Paris',totals,notice:'Estimation des appels MCP privés explicitement associés à une mission depuis V0.12. Aucun historique reconstitué.'};
 }
