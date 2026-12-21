@@ -130,3 +130,6 @@ Ajout de l'ouverture cinématique Canvas 2D (pictogrammes génériques, cinq sec
 
 ## V0.13 — 21 décembre 2026
 Sur demande explicite, ajout de la galaxie spatiale : projection 3D en Canvas, navigation tactile, zoom, vue 2D, sélection et filtres, liens confirmés/suggestions séparés, 3000 nœuds/6000 relations maximum et lecture paginée cohérente. Aucune donnée fictive. Intelligence : contexte lexical borné, priorités, divergences de mémoire, bilan quotidien SQL idempotent sur Cron existant (migration 0010), quatre outils MCP de lecture. 43 tests locaux réussis et scénario OAuth Miniflare réel local réussi. Pas de dépense ni d'import d'ancien projet. Voir TEST_REPORT.md ; test visuel réel et production après fusion.
+
+## V0.14 — 21 décembre 2026
+Moteur WebGL de galaxie immersive, environnement cosmique procédural, étoiles typées et liens réels, immersion, voyage caméra, pulse des nouvelles fiches observées en session, mode Éco/HD, pause, repli Canvas et liste. Aucun changement de schéma ni nouvelles ressources. 45/45 tests Node réussis ; compilation et lien des trois programmes GLSL sur EGL/GLES2 et rendu de pixels du fond vérifiés ; scénario OAuth/D1 local réussi. Vérification Safari/iPhone et déploiement après fusion. Aucun ancien projet importé, aucune dépense.
