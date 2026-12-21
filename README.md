@@ -36,3 +36,6 @@ Moteur WebGL local, décor cosmique procédural et étoiles/relations réelles, 
 
 ### V0.15 — Mémoire autonome
 Contrôles structurels automatiques et revue ciblée, cartographie des skills, couverture de mission, instantanés quotidiens et filtres temporels de galaxie. Migration additive 0011. [Guide et limites](MEMORY_V015.md).
+
+### V0.16 — Obsidian
+Refonte graphique noir, graphite, blanc et accents orange, interface responsive et introduction WebGL locale (maillages 3D, disque d'accrétion procédural et repli 2D). Aucun changement de données ou de permissions, aucune migration. Voir [DESIGN_V016.md](DESIGN_V016.md).
