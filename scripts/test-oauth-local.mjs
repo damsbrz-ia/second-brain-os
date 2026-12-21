@@ -19,6 +19,8 @@ try{
  // Apply the 0003 migration one statement at a time, retaining trigger bodies.
  statement='';trigger=false;
  for(const line of readFileSync(new URL('../migrations/0003_automations.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ statement='';trigger=false;
+ for(const line of readFileSync(new URL('../migrations/0004_documents.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -70,5 +72,10 @@ try{
  const journal=await (await checkStatus(await rpc('tools/call',{name:'automation_status',arguments:{}},refreshed.access_token),200,'read cron journal')).json();assert.ok(!journal.result.isError);assert.equal(JSON.parse(journal.result.content[0].text).runs[0].scanned,1);
  console.log('PASS scheduled handler, real local D1 journal, OAuth read and write scopes and inactive webhook');
  console.log('PASS write/read tools, real local D1 data and refresh');
+ const doc=await (await checkStatus(await postJson('/api/nodes',{type:'document',title:'Fixture document'},OWNER),201,'create document')).json();
+ const up=await checkStatus(await postJson('/api/nodes/'+doc.id+'/file',{filename:'fixture.txt',data_base64:Buffer.from('énergie locale').toString('base64')},OWNER),201,'upload document');assert.equal((await up.json()).file.indexed_chars,14);
+ const memory=await (await rpc('tools/call',{name:'search_memory',arguments:{q:'energie'}},rw.access_token)).json();assert.equal(JSON.parse(memory.result.content[0].text).results[0].id,doc.id);
+ const docRead=await (await rpc('tools/call',{name:'document_info',arguments:{id:doc.id}},rw.access_token)).json();assert.equal(JSON.parse(docRead.result.content[0].text).file.text_excerpt,'énergie locale');
+ console.log('PASS real local D1 attachment, FTS and authenticated MCP document tools');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
