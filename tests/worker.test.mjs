@@ -68,3 +68,28 @@ test('webhook GitHub opt-in, HMAC, dépôt exact, idempotence, aucun progrès in
  await call('/api/nodes/'+p.id,'DELETE');
  assert.equal((await send({...data,after:'c'.repeat(40)},'dddddddd-dddd-dddd-dddd-dddddddddddd')).status,409);
 });
+test('V0.5 tableau de bord et fiche projet : agrégats réels, droits, progression et sous-dossiers',async()=>{
+ const {call,env}=setup();const p=(await create(call,'project','Projet local')).data;
+ const k=(await create(call,'knowledge','Note classée',{folder_id:'knowledge-tech',project_id:p.id,tags:['test']})).data;
+ const t=(await create(call,'task','Tâche',{project_id:p.id,status:'planned'})).data;
+ assert.equal((await call('/api/project-summary?id='+p.id,'GET',undefined,'')).status,401);
+ let summary=(await call('/api/project-summary?id='+p.id,'GET',undefined,env.READ_TOKEN)).data;
+ assert.deepEqual(summary.progress,{total:1,done:0,percent:0});
+ assert.equal((await call('/api/project-summary?id='+k.id)).status,400);
+ await call('/api/nodes/'+t.id,'PATCH',{revision:1,status:'done'});
+ summary=(await call('/api/project-summary?id='+p.id)).data;assert.equal(summary.progress.percent,100);
+ const o=(await call('/api/overview','GET',undefined,env.READ_TOKEN)).data;assert.equal(o.projects[0].progress,100);assert.equal(o.counts.find(r=>r.type==='knowledge').total,1);
+ assert.equal((await call('/api/nodes?folder_tree=knowledge&tag=test')).data[0].id,k.id);
+ assert.deepEqual((await call('/api/nodes?folder=knowledge')).data,[]);
+ await call('/api/nodes/'+t.id,'DELETE');assert.equal((await call('/api/project-summary?id='+p.id)).data.progress.percent,null);
+});
+test('V0.5 calendrier mensuel : plages, chevauchement, ordre et rejet période invalide',async()=>{
+ const {call}=setup();
+ const ap=(title,start,end)=>create(call,'appointment',title,{metadata:{start,end}});
+ await ap('Futur','2027-01-20T08:00:00Z','2027-01-20T10:00:00Z');await ap('Chevauchement','2026-12-31T22:00:00Z','2027-01-01T04:00:00Z');
+ await ap('Hors mois','2027-02-01T00:00:00Z','2027-02-01T01:00:00Z');
+ const q='from=2026-12-31T23%3A00%3A00Z&to=2027-01-31T23%3A00%3A00Z';
+ assert.deepEqual((await call('/api/nodes?type=appointment&'+q)).data.map(n=>n.title),['Chevauchement','Futur']);
+ assert.equal((await call('/api/nodes?type=note&'+q)).status,400);
+ assert.equal((await call('/api/nodes?type=appointment&from=2026-01-01&to=2027-01-01')).status,400);
+});
