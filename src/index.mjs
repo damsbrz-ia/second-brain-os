@@ -1,3 +1,4 @@
+import {dailyDigest} from './intelligence.mjs';
 import {collaboratorKey,collaboratorId} from './collaboration.mjs';
 import {OAuthProvider, AuthorizationError, OAuthError, insufficientScope, authorizationErrorRedirect} from '@cloudflare/workers-oauth-provider';
 import app, {safeEqual, validOwnerKey, oauthMcp} from './worker.mjs';
@@ -147,7 +148,7 @@ function createProvider(issuer){
 }
 const providers=new Map();
 export default {
- async scheduled(controller,env){if(controller.cron===CRON)await maintain(env,controller.scheduledTime);},
+ async scheduled(controller,env){if(controller.cron===CRON){await maintain(env,controller.scheduledTime);await dailyDigest(env,controller.scheduledTime);}},
  async fetch(req,env,ctx){
   const u=new URL(req.url),p=u.pathname,issuer=env.MCP_ISSUER||PRODUCTION_ISSUER;
   if(p==='/webhooks/github'){try{return await githubWebhook(req,env);}catch{return json({error:'Webhook temporairement indisponible'},500);}}
