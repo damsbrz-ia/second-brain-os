@@ -19,8 +19,9 @@ const string=(x,max=255,required=false)=>{if(typeof x!=='string'||x.length>max||
 const id=x=>string(x,100,true);
 const decode=n=>n&&({...n,tags:JSON.parse(n.tags),metadata:JSON.parse(n.metadata),favorite:!!n.favorite});
 export function safeEqual(a,b){if(typeof a!=='string'||typeof b!=='string'||b.length<32||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
-function scope(req,env){const k=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];if(safeEqual(k,env.OWNER_TOKEN)||safeEqual(k,env.WRITE_TOKEN))return 'write';if(safeEqual(k,env.READ_TOKEN))return 'read';fail(401,'Authentification requise');}
-function owner(req,env){return safeEqual(req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1],env.OWNER_TOKEN);}
+export function validOwnerKey(k,env){return safeEqual(k,env.OWNER_TOKEN)&&!safeEqual(k,env.READ_TOKEN)&&!safeEqual(k,env.WRITE_TOKEN)&&!/^sb[im]_[a-f0-9]{64}$/.test(k);}
+function scope(req,env){const k=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];if(validOwnerKey(k,env))return 'write';if(safeEqual(k,env.OWNER_TOKEN)||safeEqual(k,env.READ_TOKEN)&&safeEqual(k,env.WRITE_TOKEN)||(/^sb[im]_[a-f0-9]{64}$/.test(k||'')&&(safeEqual(k,env.READ_TOKEN)||safeEqual(k,env.WRITE_TOKEN))))fail(403,'Clés non distinctes ou réservées');if(safeEqual(k,env.WRITE_TOKEN))return 'write';if(safeEqual(k,env.READ_TOKEN))return 'read';fail(401,'Authentification requise');}
+function owner(req,env){return validOwnerKey(req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1],env);}
 function requireOwner(req,env){if(!owner(req,env))fail(403,'Clé propriétaire requise');}
 async function backupManifest(env){const row=await first(env,'SELECT revision,'+BACKUP_TABLES.map(t=>'(SELECT count(*) FROM '+t+') AS '+t).join(',')+', (SELECT coalesce(sum(bytes),0) FROM document_files) AS document_bytes FROM backup_revision WHERE id=1');const {revision,document_bytes,...counts}=row;return {revision,document_bytes,counts,document_limit:20971520};}
 function write(s){if(s!=='write')fail(403,'Permission écriture requise');}
@@ -113,7 +114,7 @@ export async function mcp(req,env,s,tools=toolset){
  if(!obj(a)||a.jsonrpc!=='2.0'||typeof a.method!=='string'||!a.method||(rid!==undefined&&!validId))return error(-32600,'Invalid request',400);
  if(rid===undefined)return new Response(null,{status:202,headers:{'Cache-Control':'no-store'}});
  if(a.params!==undefined&&!obj(a.params))return error(-32602,'Invalid params');
- if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.9.0'},capabilities:{tools:{}}});
+ if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.10.0'},capabilities:{tools:{}}});
  if(a.method==='ping')return result({});
  if(a.method==='tools/list')return result({tools:tools.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:false,openWorldHint:false}}))});
  if(a.method==='tools/call'){

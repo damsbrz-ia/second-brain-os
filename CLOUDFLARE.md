@@ -28,3 +28,5 @@ La procédure V0.7 dans BACKUP.md remplace l'ancien export JSON de l'interface :
 
 ### V0.9
 Migration additive 0006 pour des espaces vides et partagés. Voir [COLLABORATION.md](COLLABORATION.md) pour le déploiement et les limites de sauvegarde. Aucun nouveau secret ni binding.
+
+V0.10 : migration additive 0007_shared_permissions.sql (trigger d'historique). Conserver la commande existante migrations puis deploy, ne pas recréer D1/KV. Aucun ajout de service. La restauration utilise D1 batch et reste soumise aux quotas existants.

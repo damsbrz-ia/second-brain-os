@@ -118,3 +118,6 @@ Capture iPhone de Paramètres > Automatisations : premier lot le 21 décembre 20
 ## V0.9 · 21/12/2026
 - Invitations de 24 h à usage unique ; droits par espace, révocation, révisions et journal. REST et OAuth MCP invités n’accèdent pas au coffre.
 - Migration 0006 vérifiée localement. Pas de fusion ni migration distante exécutée.
+
+## 21 décembre 2026 — V0.10 Collaboration protégée
+Travail : format de copie chiffrée .sbspace par espace (coffre exclu), snapshot SQL cohérent, restauration atomique sous nouvel identifiant sans membres, limitation explicite à 512 Kio, historique d'origine archivé dans le fichier (100 événements maximum), réduction de droits explicite auditée (migration 0007), protection contre la collision des clés propriétaire/déléguées et préfixes réservés aux invitations/invités, verrouillage de la session sur retour historique Safari. Pas de nouvel outil MCP privilégié ; les droits courants sont revérifiés. Aucun ancien projet, dépense ou déploiement. Tests locaux et procédure iPhone dans TEST_REPORT.md et COLLABORATION.md.

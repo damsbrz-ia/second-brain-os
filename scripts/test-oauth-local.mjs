@@ -25,6 +25,8 @@ try{
  for(const line of readFileSync(new URL('../migrations/0005_backup.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  statement='';trigger=false;
  for(const line of readFileSync(new URL('../migrations/0006_collaboration.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ statement='';trigger=false;
+ for(const line of readFileSync(new URL('../migrations/0007_shared_permissions.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -112,6 +114,29 @@ try{
  const saved=await (await rpc('tools/call',{name:'shared_create_entry',arguments:{space_id:shared.id,title:'Essai partagé',content:'Fiche fictive'}},bearer)).json();
  const v=JSON.parse(saved.result.content[0].text);assert.equal(v.space_id,shared.id);
  assert.equal((await req('/api/nodes',{headers:{Authorization:'Bearer '+guest.invited.key}})).status,401);
+ const ownerHeaders={Authorization:'Bearer '+OWNER};
+ const snapshot=await (await checkStatus(await req(ns+'/backup',{headers:ownerHeaders}),200,'shared snapshot')).json();
+ assert.equal(snapshot.entries.length,1);assert.equal(snapshot.entries[0].content,'Fiche fictive');
+ assert.ok(!JSON.stringify(snapshot).includes('key_hash'));assert.ok(!JSON.stringify(snapshot).includes(guest.invited.key));
+ assert.equal((await req(ns+'/backup',{headers:{Authorization:'Bearer '+guest.invited.key}})).status,403);
+ const restoreId=crypto.randomUUID(),payload={label:'Copie locale',restore_id:restoreId,backup:snapshot};
+ const restored=await (await checkStatus(await postJson('/api/shared/restore',payload,OWNER),201,'restore atomic')).json();assert.equal(restored.restored,1);
+ assert.equal((await postJson('/api/shared/restore',payload,OWNER)).status,409);
+ const copy='/api/shared/spaces/'+restoreId;
+ const restoredEntries=await (await req(copy+'/entries',{headers:ownerHeaders})).json();assert.equal(restoredEntries.length,1);assert.notEqual(restoredEntries[0].id,v.id);
+ assert.deepEqual(await (await req(copy+'/access',{headers:ownerHeaders})).json(),[]);
+ assert.equal((await req(copy+'/entries',{headers:{Authorization:'Bearer '+guest.invited.key}})).status,404);
+ assert.equal((await postJson('/api/shared/restore',payload,guest.invited.key)).status,403);
+ const brokenId=crypto.randomUUID();
+ await db.prepare("CREATE TRIGGER test_restore_failure BEFORE INSERT ON shared_entries WHEN new.space_id='"+brokenId+"' BEGIN SELECT RAISE(ABORT,'local_forced_failure'); END;").run();
+ assert.equal((await postJson('/api/shared/restore',{...payload,restore_id:brokenId},OWNER)).status,500);
+ assert.equal(await db.prepare('SELECT id FROM shared_spaces WHERE id=?').bind(brokenId).first(),null);
+ await db.prepare('DROP TRIGGER test_restore_failure').run();
+ const down=await req(ns+'/access/'+guest.invite.id,{method:'PATCH',headers:{...ownerHeaders,'Content-Type':'application/json'},body:JSON.stringify({role:'read'})});assert.equal(down.status,200);
+ const downgraded=await (await rpc('tools/list',{},bearer)).json();assert.ok(downgraded.result.tools.every(x=>x.annotations.readOnlyHint));
+ const deniedWrite=await (await rpc('tools/call',{name:'shared_create_entry',arguments:{space_id:shared.id,title:'Interdit',content:'x'}},bearer)).json();assert.ok(deniedWrite.error);
+ const downHist=await (await req(ns+'/history',{headers:ownerHeaders})).json();assert.equal(downHist[0].action,'downgrade');
+ console.log('PASS local D1 shared snapshot, atomic clone, isolated permissions, replay refusal and immediate OAuth downgrade');
  assert.equal((await req(ns+'/access/'+guest.invite.id,{method:'DELETE',headers:{Authorization:'Bearer '+OWNER}})).status,200);
  assert.equal((await rpc('tools/list',{},bearer)).status,401);
  const afterRevoke=await postForm('/oauth/token',{grant_type:'refresh_token',client_id:client,refresh_token:guest.tokens.refresh_token,resource});
