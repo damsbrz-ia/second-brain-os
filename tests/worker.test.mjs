@@ -204,7 +204,7 @@ test('V0.7 export interrompt une collecte avec modification concurrente',async()
 test('V0.8 MCP : contrat des arguments, notification sans écriture et version',async()=>{
  const {call,env}=setup();
  const rpc=(method,params={},id='req')=>call('/mcp','POST',{jsonrpc:'2.0',...(id===false?{}:{id}),method,params},env.WRITE_TOKEN);
- assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.9.0');
+ assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.10.0');
  const badType=await rpc('tools/call',{name:'search',arguments:{type:'autre'}});
  assert.equal(badType.data.error.code,-32602);
  const extra=await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Non',unexpected:true}}});
@@ -275,4 +275,41 @@ test('V0.9 : invitations uniques, cloisonnement, révisions et révocation',asyn
  assert.equal((await call(item,'GET',undefined,reader)).data.revision,2);
  assert.equal((await call('/api/nodes/'+personal.id)).data.content,'privé');
  assert.equal((await call(base+'/spaces','GET',undefined,reader,{Origin:'https://other.invalid'})).status,403);
+});
+
+test('V0.10 sauvegarde collaborative : chiffrement, altération, isolation et limites',async()=>{
+ const {env,sqlite,call}=setup();
+ for(const name of ['0006_collaboration.sql','0007_shared_permissions.sql'])sqlite.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
+ const {encryptSharedBackup,decryptSharedBackup,verifySharedBackup}=await import('../public/shared-backup.mjs');
+ const path='/api/shared/spaces',s=(await call(path,'POST',{label:'Espace local',kind:'folder'})).data,base=path+'/'+s.id;
+ const invite=(await call(base+'/access','POST',{label:'Invité local',role:'write'})).data;
+ const key=(await call('/api/shared/redeem','POST',{invitation:invite.invitation},'')).data.key;
+ await create(call,'note','Coffre personnel',{content:'privé uniquement'});
+ await call(base+'/entries','POST',{title:'Fiche',content:'Contenu 🧠'},key);
+ const exportResult=await call(base+'/backup');assert.equal(exportResult.status,200);const payload=exportResult.data;
+ assert.deepEqual(payload.entries,[{title:'Fiche',content:'Contenu 🧠'}]);
+ assert.ok(!JSON.stringify(payload).includes('privé uniquement'));assert.ok(!JSON.stringify(payload).includes(key));
+ assert.equal((await call(base+'/backup','GET',undefined,key)).status,403);
+ assert.equal((await call(base+'/backup','GET',undefined,env.READ_TOKEN)).status,401);
+ const password='phrase de sauvegarde locale';
+ const encrypted=await encryptSharedBackup(payload,password);
+ assert.ok(!Buffer.from(encrypted).includes(Buffer.from('Contenu')));
+ assert.deepEqual(await decryptSharedBackup(encrypted,password),payload);
+ await assert.rejects(decryptSharedBackup(encrypted,'une autre phrase secrète'),/incorrecte|altérée/);
+ const corrupted=encrypted.slice();corrupted[corrupted.length-1]^=1;await assert.rejects(decryptSharedBackup(corrupted,password));
+ assert.throws(()=>verifySharedBackup({...payload,access:[{role:'owner'}]}));
+ assert.equal((await call('/api/shared/restore','POST',{label:'X',restore_id:crypto.randomUUID(),backup:{...payload,access:[]}})).status,400);
+ assert.equal((await call(base+'/access/'+invite.id,'PATCH',{role:'read'})).status,200);
+ assert.equal((await call(base+'/entries','POST',{title:'Interdit',content:'x'},key)).status,403);
+ assert.equal((await call(base+'/access/'+invite.id,'PATCH',{role:'write'})).status,400);
+ assert.equal((await call(base+'/history')).data[0].action,'downgrade');
+ for(let i=0;i<24;i++)await call(base+'/entries','POST',{title:'Vol '+i,content:'x'.repeat(24000)});
+ assert.equal((await call(base+'/backup')).status,413);
+});
+test('V0.10 clés propriétaires non ambiguës et exports fermés',async()=>{
+ const {env,sqlite,call}=setup();sqlite.exec(readFileSync(new URL('../migrations/0006_collaboration.sql',import.meta.url),'utf8'));
+ env.READ_TOKEN=env.OWNER_TOKEN;
+ assert.equal((await call('/api/shared/spaces')).status,401);
+ assert.equal((await call('/api/backup/manifest')).status,403);
+ assert.equal((await call('/api/nodes')).status,403);
 });
