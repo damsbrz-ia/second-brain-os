@@ -136,3 +136,6 @@ Moteur WebGL de galaxie immersive, environnement cosmique procédural, étoiles 
 
 ## V0.15 — Mémoire autonome
 Extension du Cron existant : contrôles de qualité structurelle par lot de 25, revue paginée en direct et cartographie des skills, instantanés quotidiens agrégés (migration 0011), filtre de dates de création de la galaxie et couverture du contexte de mission. 48 tests locaux et scénario OAuth/Miniflare D1/KV réussis. Aucun ancien projet importé, aucune nouvelle dépense engagée. Vérification du déploiement, Cron distant et iPhone après fusion. Voir MEMORY_V015.md et TEST_REPORT.md.
+
+## V0.16 — Obsidian
+Refonte visuelle de l'espace privé et collaboratif, navigation mobile flottante, hiérarchie, formulaires, contraste et styles cohérents, introduction WebGL en perspective (maillages volumétriques, disque lumineux, étoiles et distorsion procédurale). Repli 2D, arrêt automatique et réduction des animations préservés. 51 tests Node et rendu EGL/GLES2 des deux programmes réussis ; scénario OAuth/D1 local réussi. Aucun ancien projet importé, aucune dépense, aucune migration. Fusion, déploiement et vérification Safari/iPhone en attente. Voir DESIGN_V016.md.
