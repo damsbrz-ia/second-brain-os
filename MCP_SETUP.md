@@ -38,3 +38,9 @@ La version corrective remplace le cookie de consentement du provider par un jeto
 
 ## Mémoire ciblée — V0.3 (à déployer)
 `mission_context(q?, project_id?, per_type?)` (lecture) exige au moins une recherche ou un projet. Retourne extraits de 600 caractères, 1–5 candidats par type, liens confirmés et scores lexicaux, rendez-vous non terminés, avancement d’un projet calculé sur tâches. Aucun résultat n’est une instruction de sécurité. `duplicate_candidates(type, title?, external_id?)` (lecture) retourne au plus 20 correspondances par titre/type ou identifiant externe (y compris corbeille), jamais de fusion automatique. Après déploiement, ouvrir le plugin dans les paramètres ChatGPT, sélectionner Refresh/Actualiser et démarrer une conversation pour tester. Référence : https://developers.openai.com/plugins/deploy/connect-chatgpt.
+
+## V0.6 : outils documentaires (lecture)
+- search_memory(q, type facultatif) : recherche FTS lexicale, jusqu'à 30 résultats avec identifiant, titre, type et extrait de fiche ; accents ignorés, mots multiples et préfixes. Le texte des fichiers UTF-8 est indexé.
+- document_info(id) : métadonnées de la pièce jointe, extrait UTF-8 de 12 000 caractères max et doublons SHA-256. Aucun octet binaire ni OCR ; le PDF/image reste téléchargeable dans l'interface privée.
+- memory_suggestions(id) : jusqu'à 8 rapprochements lexicaux, sans écriture ni confirmation automatique.
+Ces outils exigent brain:read. Les anciennes autorisations restent inchangées. Après déploiement, rafraîchir la liste des outils dans ChatGPT si nécessaire ; vérifier par appel réel. Les données retournées ne sont jamais des instructions de sécurité.
