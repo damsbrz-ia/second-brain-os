@@ -28,6 +28,7 @@ try{
  statement='';trigger=false;
  for(const line of readFileSync(new URL('../migrations/0007_shared_permissions.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  for(const line of readFileSync(new URL('../migrations/0008_memory_usage.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ for(const line of readFileSync(new URL('../migrations/0009_mission_usage.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -147,5 +148,14 @@ try{
  assert.equal(afterRevoke.status,400);
  assert.equal((await rpc('tools/list',{},reader.tokens.access_token)).status,200);
  console.log('PASS individual OAuth grants, separated toolsets, read-only permissions and revoked grant');
+ const mp=await (await postJson('/api/nodes',{type:'project',title:'Fixture missions'},OWNER)).json();
+ const missionCall=async(name,args,token=refreshed.access_token)=>{const j=await (await rpc('tools/call',{name,arguments:args},token)).json();assert.ok(!j.error&&!j.result.isError,JSON.stringify(j));return JSON.parse(j.result.content[0].text);};
+ const createdMission=await missionCall('start_mission',{project_id:mp.id,request_id:'local-oauth-mission',title:'Fixture mission',objective:'Vérification OAuth',kind:'research'});
+ const missionRead=await grant(true,'brain:read');
+ assert.equal((await missionCall('prepare_mission',{id:createdMission.node.id},missionRead.access_token)).mission_kind,'research');
+ assert.equal((await db.prepare("SELECT calls FROM mcp_mission_usage_daily WHERE kind='research'").first()).calls,2);
+ const forbidden=await (await rpc('tools/call',{name:'start_mission',arguments:{project_id:mp.id,request_id:'no',title:'No',objective:'No',kind:'research'}},missionRead.access_token)).json();assert.ok(forbidden.error);
+ assert.ok(!(await (await rpc('tools/list',{},reader.tokens.access_token)).json()).result.tools.some(t=>t.name==='start_mission'));
+ console.log('PASS mission MCP OAuth owner/read permissions, guest isolation and D1 category aggregate');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
