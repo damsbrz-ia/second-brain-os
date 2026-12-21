@@ -155,7 +155,7 @@ export async function mcp(req,env,s,tools=toolset){
  if(!obj(a)||a.jsonrpc!=='2.0'||typeof a.method!=='string'||!a.method||(rid!==undefined&&!validId))return error(-32600,'Invalid request',400);
  if(rid===undefined)return new Response(null,{status:202,headers:{'Cache-Control':'no-store'}});
  if(a.params!==undefined&&!obj(a.params))return error(-32602,'Invalid params');
- if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.15.0'},capabilities:{tools:{}}});
+ if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.16.0'},capabilities:{tools:{}}});
  if(a.method==='ping')return result({});
  if(a.method==='tools/list')return result({tools:tools.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:false,openWorldHint:false}}))});
  if(a.method==='tools/call'){
