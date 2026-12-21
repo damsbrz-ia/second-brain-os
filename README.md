@@ -28,3 +28,5 @@ V0.10 : sauvegarde chiffrée par espace collaboratif, restauration isolée et r�
 V0.11 : [Mémoire intelligente et compteur MCP](MEMORY_V011.md). Les tokens affichés sont des estimations des échanges MCP du coffre, non la consommation globale de ChatGPT.
 
 V0.12 : [Missions, workflows, rapports et animation du trou noir](MISSIONS_V012.md). Migration 0009 additive ; actualiser les outils MCP après déploiement.
+
+V0.13 : [Intelligence et galaxie de mémoire](INTELLIGENCE_GALAXY_V013.md). Projection de nœuds réels, caméra 3D/2D, préparation ciblée, priorités et bilan quotidien. Migration 0010.
