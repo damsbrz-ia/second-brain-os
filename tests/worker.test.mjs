@@ -204,7 +204,7 @@ test('V0.7 export interrompt une collecte avec modification concurrente',async()
 test('V0.8 MCP : contrat des arguments, notification sans écriture et version',async()=>{
  const {call,env}=setup();
  const rpc=(method,params={},id='req')=>call('/mcp','POST',{jsonrpc:'2.0',...(id===false?{}:{id}),method,params},env.WRITE_TOKEN);
- assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.13.0');
+ assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.14.0');
  const badType=await rpc('tools/call',{name:'search',arguments:{type:'autre'}});
  assert.equal(badType.data.error.code,-32602);
  const extra=await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Non',unexpected:true}}});
