@@ -35,4 +35,7 @@ g('glEnableVertexAttribArray',None,[U])(a);g('glVertexAttribPointer',None,[U,I,U
 pix=(C.c_ubyte*(w*h*4))();g('glReadPixels',None,[I,I,I,I,U,U,P])(0,0,w,h,0x1908,0x1401,pix)
 assert g('glGetError',U,[])()==0
 assert max(pix[::4])-min(pix[::4])>100
+if os.environ.get('SBOS_SCREENSHOT'):
+ from PIL import Image
+ Image.frombytes('RGBA',(w,h),bytes(pix)).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(os.environ['SBOS_SCREENSHOT'])
 print('GLES2: 3 programmes compilés/compatibles, image calculée, pixels variés.')

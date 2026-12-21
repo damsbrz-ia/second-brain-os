@@ -12,23 +12,31 @@ float fbm(vec2 p){return .52*noise(p)+.26*noise(p*2.03)+.13*noise(p*4.11)+.065*n
 void main(){
  vec2 p=(uv-origin)*resolution/min(resolution.x,resolution.y);
  vec2 q=vec2(.91*p.x+.41*p.y,-.41*p.x+.91*p.y);
- float r=length(p),angle=atan(q.y,q.x);
- float n=fbm(q*4.+vec2(time*.013,0.)), filament=fbm(q*9.+n*3.);
- float cloud=pow(max(0.,n-.20),1.8)*exp(-r*.65);
- float arm=pow(.5+.5*cos(angle*3.-length(q)*7.+n*4.),3.);
- vec3 col=vec3(.006,.009,.023)+cloud*(vec3(.21,.10,.46)+arm*vec3(.67,.25,.12))*3.5;
- col+=vec3(.035,.12,.19)*filament*cloud*3.;
- float dr=length(vec2(q.x,q.y*3.0)),scale=clamp(zoom/1.55,.65,2.4);
- float disk=exp(-abs(dr-.25*scale)*24./scale)*(.35+.65*filament);
- float corona=exp(-abs(r-.105*scale)*65./scale);
- col+=disk*vec3(1.,.34,.075)*1.45+corona*vec3(1.,.63,.27)*.62;
- float hole=1.-smoothstep(.087*scale,.109*scale,r);
- col*=1.-hole*.995;
- vec2 grid=(uv+1.)*resolution/7.; float seed=rand(floor(grid));
- float star=step(.985,seed)*exp(-length(fract(grid)-.5)*6.)*(1.-hole);
- col+=star*vec3(.68,.75,1.)*.95;
- col*=1.-.30*smoothstep(.7,1.8,length(uv));
- gl_FragColor=vec4(1.-exp(-col*1.35),1.);
+ float r=length(p),angle=atan(q.y,q.x+.00001);
+ float n=fbm(q*3.8+vec2(time*.006,0.)), filament=fbm(q*10.+n*3.);
+ // Layered dust and a broad curved galactic plane, not interactive records.
+ float plane=exp(-abs(q.y+sin(q.x*2.)*.15)*3.1);
+ float arm=pow(.5+.5*cos(angle*2.-length(q)*5.5+n*3.),4.);
+ float cloud=pow(max(0.,n-.19),1.9)*exp(-r*.58);
+ float lane=1.-smoothstep(.36,.66,filament);
+ vec3 col=vec3(.003,.005,.012)+cloud*(vec3(.12,.19,.38)+plane*arm*vec3(.62,.27,.10))*3.5;
+ col+=plane*cloud*lane*vec3(.20,.22,.35);
+ float scale=clamp(zoom/1.55,.65,2.4);
+ float dr=length(vec2(q.x,q.y*3.35));
+ float disk=exp(-abs(dr-.24*scale)*31./scale)*(.25+.75*filament);
+ float corona=exp(-abs(r-.105*scale)*95./scale);
+ col+=disk*vec3(1.,.39,.12)*1.65+corona*vec3(1.,.68,.37)*.80;
+ float hole=1.-smoothstep(.091*scale,.108*scale,r);
+ col*=1.-hole*.997;
+ // Two static scales, tiny distant suns. No data-sized star is drawn here.
+ vec2 grid=(uv+1.)*resolution/5.;float seed=rand(floor(grid));
+ float star=step(.987,seed)*exp(-length(fract(grid)-.5)*9.)*(1.-hole);
+ vec2 grid2=(uv+1.)*resolution/17.;float seed2=rand(floor(grid2)+11.);
+ float star2=step(.973,seed2)*exp(-length(fract(grid2)-.5)*19.)*(1.-hole);
+ col+=star*vec3(.57,.70,.95)*.62+star2*vec3(.92,.81,.65)*.78;
+ col*=1.-.34*smoothstep(.65,1.75,length(uv));
+ gl_FragColor=vec4(1.-exp(-col*1.4),1.);
+
 }`;
 export const GRAPH_VERTEX=`attribute vec3 a_pos; attribute vec3 a_color; attribute float a_size; attribute float a_selected; attribute float a_phase;
 uniform vec3 target; uniform vec2 angles; uniform vec2 resolution; uniform float zoom; uniform float dpr;
@@ -41,10 +49,10 @@ gl_PointSize=min(50.*dpr,max(8.*dpr,2.*(3.+a_size*1.6)*(3./depth)*sqrt(zoom)*dpr
 color=a_color;phase=a_phase;selected=a_selected;
 }`;
 export const STAR_FRAGMENT=`precision mediump float; varying vec3 color; varying float phase; varying float selected;uniform float time;
-void main(){vec2 p=gl_PointCoord-.5;float r=length(p);if(r>.5)discard;float glow=exp(-r*r*22.)*.64,core=exp(-r*r*165.);float rays=exp(-min(abs(p.x),abs(p.y))*90.)*exp(-r*9.)*.45;float ring=selected*exp(-abs(r-.40)*70.);float pulse=phase*exp(-abs(r-.30-.07*sin(time*3.))*46.)*.55;
+void main(){vec2 p=gl_PointCoord-.5;float r=length(p);if(r>.5)discard;float glow=exp(-r*r*24.)*.45,core=exp(-r*r*115.);float rays=exp(-min(abs(p.x),abs(p.y))*120.)*exp(-r*12.)*.33;float ring=selected*exp(-abs(r-.40)*70.);float pulse=phase*exp(-abs(r-.30-.07*sin(time*3.))*46.)*.55;
 gl_FragColor=vec4(mix(color,vec3(1.),core*.9)+ring*.7,clamp(glow+core+rays+ring+pulse,0.,1.));}`;
 export const LINE_FRAGMENT=`precision mediump float;varying vec3 color;varying float phase;uniform float suggested;
-void main(){if(suggested>.5&&fract(phase*14.)>.55)discard;gl_FragColor=vec4(color,mix(.26,.39,suggested));}`;
+void main(){if(suggested>.5&&fract(phase*14.)>.55)discard;gl_FragColor=vec4(color,mix(.32,.43,suggested));}`;
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
 export function buildGeometry(scene,positions,colors,selectedId,newIds=new Set()){
  const stars=[],confirmed=[],suggested=[];
