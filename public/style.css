@@ -49,3 +49,17 @@ input,select,textarea{background:#15161a;border-color:#ffffff20}
 #boot-skip{position:absolute;bottom:max(2rem,env(safe-area-inset-bottom));right:1rem;font-size:.85rem}
 .mission-form{display:grid;gap:.75rem;margin-top:1rem}
 .mission-form label{display:grid;gap:.35rem}
+
+/* V0.13: actual graph stars; ambient gradient is decoration, not a data layer. */
+.galaxy-panel{padding:1rem;background:#0a090e;border:1px solid #392920;border-radius:20px;overflow:hidden}
+.galaxy-controls{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.6rem;align-items:center}
+.galaxy-controls input,.galaxy-controls select{flex:1 1 140px;min-width:0}
+.galaxy-controls button{font-size:.8rem;padding:.55rem .8rem}
+.galaxy-canvas{display:block;width:100%;height:min(68vh,660px);min-height:320px;touch-action:none;border-radius:16px;background:radial-gradient(ellipse at 48% 50%,#48201440 0%,#18101f80 27%,#080811 65%,#040408 95%);border:1px solid #392920}
+.galaxy-count{font-size:.85rem;color:#c2b9c9}
+.galaxy-legend{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:1rem 0;font-size:.75rem}
+.galaxy-type::before{content:'●';margin-right:.35rem}
+.galaxy-detail{border:1px solid #392920;border-radius:14px;padding:.9rem;margin:.5rem 0;overflow-wrap:anywhere}
+.galaxy-detail button,.galaxy-list button{margin:.25rem .25rem .25rem 0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.galaxy-list{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
+.galaxy-list h3,.galaxy-list p{flex-basis:100%}
