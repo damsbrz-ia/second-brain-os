@@ -25,3 +25,6 @@ Ouvre l'URL HTTPS workers.dev fournie par Cloudflare. Sans clé, /api/nodes doit
 Safari → bouton Partager → Sur l'écran d'accueil → Ajouter. À chaque rechargement, la clé doit être saisie à nouveau. L'accès hors ligne n'est pas inclus.
 ## 8. ChatGPT (après OAuth)
 Voir MCP_SETUP.md pour le déploiement V0.2, après création KV dédiée. Le formulaire de création de plugin est disponible sur le compte. L’installation et les tests réels depuis ChatGPT restent à effectuer. Ne sélectionne pas « sans authentification ».
+
+## Depuis V0.7 : sauvegarde
+Après déploiement incluant migration 0005, ouvrir Paramètres > Accès et sauvegarde en clé propriétaire ; saisir deux fois une phrase distincte de 16 caractères minimum, télécharger .sbbackup, contrôler sa présence dans Fichiers, puis Vérifier une sauvegarde avec cette phrase. Ne pas utiliser l'ancien export JSON en clair. Tester une phrase incorrecte : refus attendu. Ne jamais transmettre la phrase dans ChatGPT. Voir BACKUP.md pour sauvegarde et récupération isolée ; la restauration globale nécessite un terminal de confiance et autorisation explicite, pas de bouton iPhone fictif.

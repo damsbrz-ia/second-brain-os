@@ -1,9 +1,10 @@
+import {collectBackup,encryptBackup,decryptBackup,verifyBackup,MAX_BACKUP} from './backup.mjs';
 import {parisLocal,parisCandidates,localToIso,monthGrid,monthBounds,coversDay,statuses,projectFolders,statusFolder,countRows,markdownBlocks,inlineTokens} from './ui-logic.mjs';
 const $=id=>document.getElementById(id);
 const types={note:'Note',project:'Projet',knowledge:'Connaissance',skill:'Skill',appointment:'Rendez-vous',document:'Document',goal:'Objectif',task:'Tâche',decision:'Décision',report:'Rapport'};
 const icons={note:'▤',project:'◈',knowledge:'✳',skill:'⚡',appointment:'◷',document:'▧',goal:'◎',task:'✓',decision:'◇',report:'▥'};
 const defaults={project:'projects-ongoing',knowledge:'knowledge',skill:'skills',appointment:'appointments-next',document:'documents',goal:'goals',task:'projects',decision:'decisions',report:'reports',note:'knowledge'};
-let key='',scope='',folders=[],view='home',current=null,items=[],page=0,busy=false,searching=false;
+let key='',scope='',isOwner=false,folders=[],view='home',current=null,items=[],page=0,busy=false,searching=false;
 const make=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a};
 const button=(text,fn,cls='secondary')=>{const b=make('button',text,cls);b.type='button';b.addEventListener('click',fn);return b};
 function status(t=''){$('status').textContent=t}
@@ -48,7 +49,8 @@ async function load(append=false){
  
  if(browse==='settings'&&!term){
   const a=await api('automations');requestCurrent(run);
-  const p=panel('Accès et sauvegarde','La clé reste uniquement en mémoire pendant la session. Le fichier exporté contient des données privées.');p.append(button('Exporter mes données',exportData));
+  const p=panel('Accès et sauvegarde','Clé conservée en mémoire uniquement. D1 Time Travel : historique automatique et restauration manuelle à un point des 7 derniers jours sur Free (backend production). La copie indépendante doit être téléchargée et conservée séparément.');
+  if(isOwner){const security=await api('security-status');requestCurrent(run);renderBackup(p,security);}else p.append(make('p','Seule la clé propriétaire autorise un export complet.'));
   const journal=panel('Automatisations','Maintenance horaire UTC · lots de '+a.batch_limit+' éléments. Les résultats sont partiels.');
   if(!a.runs.length)journal.append(make('p','Aucune exécution enregistrée.'));
   for(const entry of a.runs){journal.append(make('p',displayDate(entry.completed_at)+' · '+entry.scanned+' éléments analysés · '+entry.findings.length+' signalés · '+entry.repaired+' liens rétablis'));for(const f of entry.findings){const flags=[f.stale?'À relire (90 jours)':null,f.past_appointment?'Rendez-vous passé':null,f.duplicate?'Doublon potentiel':null,f.missing_link?'Lien explicite manquant':null,f.stale_suggestion?'Suggestion obsolète':null].filter(Boolean).join(' · ');journal.append(relatedButton(f.id,flags+' — '+types[f.type]));}}return status('');
@@ -150,8 +152,28 @@ function renderLinks(n,links){const root=$('linked');root.replaceChildren(make('
 }
 async function setRelation(id,s,n){if(editorDirty){$('editor-error').textContent='Enregistre tes modifications avant de modifier un lien.';return;}try{await api('relations/'+id,'PATCH',{status:s});renderLinks(n,await api('nodes/'+n.id+'/relations'))}catch(e){$('editor-error').textContent=e.message}}
 async function restore(n){if(!writable())return status('Accès en lecture seule.');if(confirm('Restaurer « '+n.title+' » ?'))try{await api('nodes/'+n.id+'/restore','POST',{});page=0;await load()}catch(e){status(e.message)}}
-async function exportData(){if(!confirm('Exporter toutes les données personnelles dans un fichier JSON ? Conserve-le dans un endroit privé.'))return;try{status('Export en cours…');const out={version:3,exportedAt:new Date().toISOString(),tables:{}};for(const t of ['folders','nodes','relations','history','automation_runs','github_events','document_files']){const rows=[],size=t==='document_files'?1:100;for(let off=0;;off+=size){const p=await api('export?table='+t+'&limit='+size+'&offset='+off);rows.push(...p.rows);if(p.rows.length<size)break;if(off>=99900)throw Error('Export trop volumineux : utiliser l’export D1.')}out.tables[t]=rows;}const url=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));const a=make('a');a.href=url;a.download='second-brain-export-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Export préparé.')}catch(e){status(e.message)}}
-$('login-form').addEventListener('submit',async e=>{e.preventDefault();key=$('token').value;try{const r=await api('session');scope=r.scope;await refreshFolders();$('token').value='';$('login').hidden=true;$('app').hidden=false;$('folder-new').hidden=!writable();await go('home')}catch(e){key='';$('login-error').textContent=e.message}});
+function renderBackup(root,security){
+ const quota=make('p','Documents : '+(security.document_bytes/1048576).toFixed(2)+' / '+(security.document_limit/1048576)+' Mio (originaux).');root.append(quota,make('p','Clé lecture : '+(security.read_key_configured?'configurée':'non configurée')+' · clé écriture : '+(security.write_key_configured?'configurée':'non configurée')+' · clés configurées '+(security.keys_distinct?'distinctes':'à séparer')+'. Les quotas globaux se consultent sur Cloudflare.'));
+ const secret=make('input');secret.type='password';secret.autocomplete='new-password';secret.placeholder='Phrase secrète de sauvegarde (16+ caractères)';secret.setAttribute('aria-label','Phrase secrète de sauvegarde');
+ const repeat=make('input');repeat.type='password';repeat.autocomplete='new-password';repeat.placeholder='Confirmer la phrase secrète';repeat.setAttribute('aria-label','Confirmer la phrase secrète');
+ const result=make('p','', 'muted');result.setAttribute('role','status');
+ const exportBtn=button('Télécharger une sauvegarde chiffrée',async()=>{
+  if(secret.value.length<16||secret.value!==repeat.value){result.textContent='Saisis deux fois la même phrase de 16 caractères minimum, différente de ta clé propriétaire.';return;}
+  if(secret.value===key){result.textContent='Choisis une phrase différente de la clé propriétaire.';return;}
+  exportBtn.disabled=true;const password=secret.value;secret.value='';repeat.value='';
+  try{result.textContent='Collecte des données…';const payload=await collectBackup(api,(t,n,total)=>{result.textContent='Collecte : '+t+' '+n+'/'+total;});result.textContent='Vérification et chiffrement local…';
+   const sealed=await encryptBackup(payload,password);const url=URL.createObjectURL(new Blob([sealed],{type:'application/octet-stream'}));const a=make('a');a.href=url;a.download='second-brain-'+new Date().toISOString().slice(0,10)+'.sbbackup';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);result.textContent='Fichier préparé. Vérifie sa présence dans Fichiers et conserve la phrase séparément.';
+  }catch(e){result.textContent=e.message;}finally{exportBtn.disabled=false;}
+ },'primary');
+ root.append(make('h3','Copie indépendante chiffrée'),make('p','AES-GCM, phrase secrète distincte. Sans cette phrase, aucune récupération possible. Aucun secret OAuth ni clé n’est exporté.'),secret,repeat,exportBtn,result);
+ const file=make('input');file.type='file';file.accept='.sbbackup';file.setAttribute('aria-label','Sélectionner une sauvegarde');
+ const pwd=make('input');pwd.type='password';pwd.autocomplete='off';pwd.placeholder='Phrase secrète du fichier';pwd.setAttribute('aria-label','Phrase secrète de vérification');
+ const checked=make('p','','muted');checked.setAttribute('role','status');
+ const verify=button('Vérifier la sauvegarde',async()=>{const f=file.files?.[0];if(!f||f.size>MAX_BACKUP+50){checked.textContent='Choisis un fichier .sbbackup compatible (50 Mio max).';return;}verify.disabled=true;const password=pwd.value;pwd.value='';try{checked.textContent='Vérification locale…';const payload=await decryptBackup(await f.arrayBuffer(),password);const v=await verifyBackup(payload);checked.textContent='Intégrité vérifiée : '+v.counts.nodes+' éléments, '+v.counts.document_files+' fichiers, '+displayDate(v.exportedAt)+'. Aucune donnée restaurée.';}catch(e){checked.textContent=e.message;}finally{verify.disabled=false;}});
+ root.append(make('h3','Vérifier une sauvegarde'),make('p','Le fichier est déchiffré sur cet appareil, jamais envoyé au serveur. Cette vérification n’écrase aucune donnée.'),file,pwd,verify,checked,make('p','Restauration : récupération isolée via le script documenté ou Time Travel Cloudflare avec autorisation. Aucune restauration globale automatique dans cette interface.'));
+}
+
+$('login-form').addEventListener('submit',async e=>{e.preventDefault();key=$('token').value;try{const r=await api('session');scope=r.scope;isOwner=r.owner===true;await refreshFolders();$('token').value='';$('login').hidden=true;$('app').hidden=false;$('folder-new').hidden=!writable();await go('home')}catch(e){key='';$('login-error').textContent=e.message}});
 $('logout').onclick=()=>location.reload();$('menu-btn').onclick=()=>$('sidebar').classList.toggle('open');$('node-new').onclick=()=>openEditor(null,view.startsWith('project:')?{type:projectType||'task',project_id:view.slice(8)}:{});$('close').onclick=closeEditor;
 $('dialog').addEventListener('cancel',e=>{e.preventDefault();closeEditor()});$('editor').addEventListener('input',e=>{if(e.target.closest('#linked')||e.target.closest('#document-file')||e.target.closest('#memory-suggestions'))return;editorDirty=true});
 $('type').onchange=()=>{updateType();if(!current){$('metadata').value=JSON.stringify(optionsMeta($('type').value),null,2);renderFields(readMeta())}};

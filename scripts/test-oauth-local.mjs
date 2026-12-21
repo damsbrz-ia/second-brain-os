@@ -21,6 +21,8 @@ try{
  for(const line of readFileSync(new URL('../migrations/0003_automations.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  statement='';trigger=false;
  for(const line of readFileSync(new URL('../migrations/0004_documents.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ statement='';trigger=false;
+ for(const line of readFileSync(new URL('../migrations/0005_backup.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -77,5 +79,11 @@ try{
  const memory=await (await rpc('tools/call',{name:'search_memory',arguments:{q:'energie'}},rw.access_token)).json();assert.equal(JSON.parse(memory.result.content[0].text).results[0].id,doc.id);
  const docRead=await (await rpc('tools/call',{name:'document_info',arguments:{id:doc.id}},rw.access_token)).json();assert.equal(JSON.parse(docRead.result.content[0].text).file.text_excerpt,'énergie locale');
  console.log('PASS real local D1 attachment, FTS and authenticated MCP document tools');
+ const manifest=await (await checkStatus(await req('/api/backup/manifest',{headers:{Authorization:'Bearer '+OWNER}}),200,'manifest')).json();
+ assert.equal(manifest.counts.document_files,1);
+ const exported=await (await checkStatus(await req('/api/export?table=document_files&revision='+manifest.revision,{headers:{Authorization:'Bearer '+OWNER}}),200,'export')).json();
+ assert.equal(exported.rows[0].node_id,doc.id);
+ assert.equal((await req('/api/backup/manifest',{headers:{Authorization:'Bearer '+rw.access_token}})).status,401);
+ console.log('PASS owner-only local D1 backup manifest and export');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}

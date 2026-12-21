@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {collectBackup,encryptBackup,decryptBackup,verifyBackup} from '../public/backup.mjs';
+import {restoreIsolated} from '../scripts/restore-backup.mjs';
 import worker from '../src/worker.mjs';
 import {maintain, githubWebhook} from '../src/automations.mjs';
-function setup(){const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0003_automations.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0004_documents.sql',import.meta.url),'utf8'));const env={OWNER_TOKEN:'o'.repeat(48),READ_TOKEN:'r'.repeat(48),WRITE_TOKEN:'w'.repeat(48),DB:{prepare(sql){return{bind(...params){const prep=sqlite.prepare(sql);return{async all(){return {results:prep.all(...params)}},async first(){return prep.get(...params)||null},async run(){return{meta:{changes:Number(prep.run(...params).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};async function call(path,method='GET',data,token=env.OWNER_TOKEN,headers={}){const r=await worker.fetch(new Request('https://brain.test'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data!==undefined?{'Content-Type':'application/json'}:{}),...headers},...(data!==undefined?{body:JSON.stringify(data)}:{})}),env);return{status:r.status,data:r.headers.get('content-type')?.includes('json')?await r.json():await r.text(),headers:r.headers}};return{call,sqlite,env}}
+function setup(){const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0003_automations.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0004_documents.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0005_backup.sql',import.meta.url),'utf8'));const env={OWNER_TOKEN:'o'.repeat(48),READ_TOKEN:'r'.repeat(48),WRITE_TOKEN:'w'.repeat(48),DB:{prepare(sql){return{bind(...params){const prep=sqlite.prepare(sql);return{async all(){return {results:prep.all(...params)}},async first(){return prep.get(...params)||null},async run(){return{meta:{changes:Number(prep.run(...params).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};async function call(path,method='GET',data,token=env.OWNER_TOKEN,headers={}){const r=await worker.fetch(new Request('https://brain.test'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data!==undefined?{'Content-Type':'application/json'}:{}),...headers},...(data!==undefined?{body:JSON.stringify(data)}:{})}),env);return{status:r.status,data:r.headers.get('content-type')?.includes('json')?await r.json():await r.text(),headers:r.headers}};return{call,sqlite,env}}
 const create=(call,type,title,extra={})=>call('/api/nodes','POST',{type,title,...extra});
 test('structure initiale vierge et sécurité fail-closed',async()=>{const {call,env}=setup();assert.equal((await call('/api/nodes','GET',undefined,'')).status,401);assert.equal((await call('/api/nodes','GET',undefined,'incorrect')).status,401);assert.deepEqual((await call('/api/nodes')).data,[]);assert.deepEqual((await call('/api/history')).data,[]);assert.equal((await call('/api/folders')).data.length,30);assert.equal((await call('/api/folders','POST',{name:'Test'},env.READ_TOKEN)).status,403);assert.equal((await call('/api/nodes','GET',undefined,env.OWNER_TOKEN,{Origin:'https://other.test'})).status,403);assert.equal((await call('/')).headers.get('content-security-policy').includes("frame-ancestors 'none'"),true);});
 test('dossiers, notes, recherche, favoris, version et restauration',async()=>{const {call}=setup();const f=await call('/api/folders','POST',{name:'Essai isolé',parent_id:'knowledge'});assert.equal(f.status,201);const renamed=await call('/api/folders/'+f.data.id,'PATCH',{name:'Renommé'});assert.equal(renamed.data.name,'Renommé');const n=await create(call,'note','Vérification',{folder_id:f.data.id,content:'# Texte',tags:['Test'],favorite:true});assert.equal(n.status,201);assert.equal((await call('/api/nodes?favorite=1&tag=test&q=Texte')).data.length,1);const edit=await call('/api/nodes/'+n.data.id,'PATCH',{revision:1,content:'Version 2'});assert.equal(edit.data.revision,2);assert.equal((await call('/api/nodes/'+n.data.id,'PATCH',{revision:1,content:'Perte'})).status,409);assert.equal((await call('/api/nodes/'+n.data.id,'DELETE')).status,200);assert.equal((await call('/api/nodes/'+n.data.id)).status,404);assert.equal((await call('/api/nodes?trash=1')).data.length,1);assert.equal((await call('/api/nodes/'+n.data.id+'/restore','POST',{})).status,200);assert.equal((await call('/api/nodes/'+n.data.id)).data.content,'Version 2');assert.equal((await call('/api/history')).data.filter(h=>h.entity_id===n.data.id).length,4);});
@@ -138,4 +142,61 @@ test('V0.6 migration : index des anciennes notes, réindexation et quota SQL ato
  const ins=db.prepare("INSERT INTO nodes(id,folder_id,type,title,created_at,updated_at) VALUES(?,'documents','document','Test','2026','2026')");
  const file=db.prepare("INSERT INTO document_files(node_id,filename,mime,bytes,sha256,data_base64,created_at) VALUES(?,'a.txt','text/plain',524288,'test','test','2026')");
  for(let i=0;i<40;i++){ins.run('doc'+i);file.run('doc'+i);}ins.run('overflow');assert.throws(()=>file.run('overflow'),/document_quota/);
+});
+
+test('V0.7 export propriétaire seulement, manifeste révisé et refus de copie incohérente',async()=>{
+ const {call,env}=setup();
+ for(const path of ['/api/backup/manifest','/api/security-status','/api/export?table=nodes']){
+  assert.equal((await call(path,'GET',undefined,'')).status,401);
+  assert.equal((await call(path,'GET',undefined,env.READ_TOKEN)).status,403);
+  assert.equal((await call(path,'GET',undefined,env.WRITE_TOKEN)).status,403);
+ }
+ assert.equal((await call('/api/session','GET',undefined,env.WRITE_TOKEN)).data.owner,false);
+ assert.equal((await call('/api/session')).data.owner,true);
+ const m=(await call('/api/backup/manifest')).data;
+ assert.equal(m.counts.nodes,0);assert.equal(m.document_bytes,0);
+ assert.equal((await call('/api/security-status')).data.keys_distinct,true);
+ const n=(await create(call,'note','Nouvelle note')).data;
+ assert.equal((await call('/api/export?table=nodes&revision='+m.revision)).status,409);
+ const next=(await call('/api/backup/manifest')).data;assert.notEqual(m.revision,next.revision);assert.equal(next.counts.nodes,1);
+ assert.equal((await call('/api/export?table=nodes&revision='+next.revision)).data.rows[0].id,n.id);
+ assert.equal((await call('/api/export?table=oauth_consent')).status,400);
+ assert.equal((await call('/api/export?table=nodes&revision=bad')).status,400);
+ const doc=(await create(call,'document','Fixture doc')).data;
+ await call('/api/nodes/'+doc.id+'/file','POST',{filename:'a.txt',data_base64:Buffer.from('abc').toString('base64')});
+ assert.equal((await call('/api/security-status')).data.document_bytes,3);
+});
+test('V0.7 sauvegarde chiffrée, altération, mot de passe, restauration isolée et FTS',async()=>{
+ const {call}=setup();const p=(await create(call,'project','Projet local uniquement')).data;
+ const n=(await create(call,'document','Fixture documentaire',{project_id:p.id,tags:['test']})).data;
+ const b64=Buffer.from('énergie originale').toString('base64');
+ await call('/api/nodes/'+n.id+'/file','POST',{filename:'fixture.txt',data_base64:b64});
+ const trash=(await create(call,'note','Note corbeille')).data;await call('/api/nodes/'+trash.id,'DELETE');
+ const api=async(path)=>{const r=await call('/api/'+path);if(r.status!==200)throw Error(r.data.error);return r.data;};
+ const payload=await collectBackup(api);assert.equal(payload.manifest.counts.nodes,3);assert.equal(payload.manifest.counts.document_files,1);
+ const pwd='phrase de test uniquement 2026';
+ const sealed=await encryptBackup(payload,pwd);assert.ok(!Buffer.from(sealed).includes(Buffer.from('énergie originale')));
+ const opened=await decryptBackup(sealed,pwd);assert.deepEqual(opened,payload);
+ await assert.rejects(decryptBackup(sealed,'phrase incorrecte longue'),/incorrecte/);
+ const corrupt=sealed.slice();corrupt[corrupt.length-1]^=1;await assert.rejects(decryptBackup(corrupt,pwd),/altérée/);
+ const bad=structuredClone(payload);bad.tables.document_files[0].data_base64=Buffer.from('autre texte').toString('base64');await assert.rejects(verifyBackup(bad),/Intégrité/);
+ const orphan=structuredClone(payload);orphan.tables.nodes[0].folder_id='absent';await assert.rejects(verifyBackup(orphan),/Référence/);
+ const dir=mkdtempSync(join(tmpdir(),'sbos-restore-'));const out=join(dir,'nouveau.sqlite');
+ try{
+  await restoreIsolated(opened,out);
+  const sql=new DatabaseSync(out,{readOnly:true});
+  assert.equal(sql.prepare('SELECT data_base64 FROM document_files WHERE node_id=?').get(n.id).data_base64,b64);
+  assert.equal(sql.prepare("SELECT count(*) AS n FROM memory_index WHERE memory_index MATCH 'energie'").get().n,1);
+  assert.equal(sql.prepare('SELECT deleted_at FROM nodes WHERE id=?').get(trash.id).deleted_at!==null,true);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM history').get().n,payload.manifest.counts.history);
+  assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(),[]);sql.close();
+  await assert.rejects(restoreIsolated(opened,out),/EEXIST/);
+  const invalid=structuredClone(opened);invalid.tables.nodes[0].status='impossible';const badOut=join(dir,'invalid.sqlite');
+  await assert.rejects(restoreIsolated(invalid,badOut));assert.equal(existsSync(badOut),false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('V0.7 export interrompt une collecte avec modification concurrente',async()=>{
+ const {call}=setup();let changed=false;await create(call,'note','A');
+ const api=async(path)=>{const r=await call('/api/'+path);if(r.status!==200)throw Error(r.data.error);if(path.startsWith('export?')&&!changed){changed=true;await create(call,'note','Modification concurrente');}return r.data;};
+ await assert.rejects(collectBackup(api),/ont changé/);
 });
