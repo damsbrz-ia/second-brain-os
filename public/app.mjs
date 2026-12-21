@@ -39,6 +39,14 @@ function calendarRender(){
 }
 function switchMonth(delta){calendarDate=new Date(Date.UTC(calendarDate.getUTCFullYear(),calendarDate.getUTCMonth()+delta,1));selectedDay=null;page=0;void load();}
 let viewRequest=null;
+async function renderUsage(request,run){
+ const root=panel('Consommation MCP','Estimation des tokens échangés avec Second Brain OS, pas des tokens internes de ChatGPT.');
+ try{const data=await request('usage');requestCurrent(run);
+ const metrics=make('div',undefined,'stats usage-stats');for(const [label,k] of [['Aujourd’hui','day'],['Cette semaine','week'],['Ce mois','month'],['Depuis le début','all_time']]){
+ const t=data.totals[k],card=make('div',undefined,'metric');card.append(make('small',label),make('b','≈ '+t.total_estimate.toLocaleString('fr-FR')),make('small',t.calls+' appels · '+(t.input_bytes+t.output_bytes).toLocaleString('fr-FR')+' octets'),make('small','Entrée ≈ '+t.input_estimate.toLocaleString('fr-FR')+' · sortie ≈ '+t.output_estimate.toLocaleString('fr-FR')));metrics.append(card);
+ }root.append(metrics,make('p','Europe/Paris · semaine depuis lundi · depuis '+displayDate(data.started_at)+'. Mesure à partir de la V0.11, sans reprise de l’historique. Invités, échecs et conversations hors MCP exclus. Les compteurs peuvent être incomplets en cas d’erreur de journalisation.'),button('Actualiser les compteurs',()=>load()));
+ }catch(e){if(run===sequence)root.append(make('p','Compteurs indisponibles : '+e.message));}
+}
 async function load(append=false){
  viewRequest?.abort();viewRequest=new AbortController();
  const signal=viewRequest.signal,request=path=>api(path,'GET',undefined,signal);
@@ -54,6 +62,7 @@ async function load(append=false){
   const a=await request('automations');requestCurrent(run);
   const p=panel('Accès et sauvegarde','Clé conservée en mémoire uniquement. D1 Time Travel : historique automatique et restauration manuelle à un point des 7 derniers jours sur Free (backend production). La copie indépendante doit être téléchargée et conservée séparément.');
   if(isOwner){const security=await request('security-status');requestCurrent(run);renderBackup(p,security);}else p.append(make('p','Seule la clé propriétaire autorise un export complet.'));
+  if(isOwner){await renderUsage(request,run);requestCurrent(run);}
   const journal=panel('Automatisations','Maintenance horaire UTC · lots de '+a.batch_limit+' éléments. Les résultats sont partiels.');
   if(!a.runs.length)journal.append(make('p','Aucune exécution enregistrée.'));
   for(const entry of a.runs){journal.append(make('p',displayDate(entry.completed_at)+' · '+entry.scanned+' éléments analysés · '+entry.findings.length+' signalés · '+entry.repaired+' liens rétablis'));for(const f of entry.findings){const flags=[f.stale?'À relire (90 jours)':null,f.past_appointment?'Rendez-vous passé':null,f.duplicate?'Doublon potentiel':null,f.missing_link?'Lien explicite manquant':null,f.stale_suggestion?'Suggestion obsolète':null].filter(Boolean).join(' · ');journal.append(relatedButton(f.id,flags+' — '+types[f.type]));}}return status('');
@@ -64,6 +73,7 @@ async function load(append=false){
   const data=await request('overview');requestCurrent(run);
   const metrics=make('div',undefined,'stats');for(const [label,val,id] of [['Projets',countRows(data.counts,'project'),'projects'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks'],['Connaissances',countRows(data.counts,'knowledge'),'knowledge']]){const card=button('',()=>go(id),'metric');card.append(make('small',label),make('b',String(val)));metrics.append(card)}$('dashboard').append(metrics);
   const actions=make('div',undefined,'quick-actions');actions.append(quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'));$('dashboard').append(actions);
+  if(isOwner){await renderUsage(request,run);requestCurrent(run);}
   const projects=section('Projets récents');const tiles=make('div',undefined,'project-grid');for(const p of data.projects)tiles.append(projectCard(p));if(!data.projects.length)tiles.append(make('p','Aucun projet enregistré.'));projects.append(tiles);
   const agenda=section('Prochains rendez-vous');for(const a of data.upcoming)agenda.append(itemCard(a));if(!data.upcoming.length)agenda.append(make('p','Aucun rendez-vous à venir.'));
   $('dashboard').append(make('h2','Éléments récents','section-title'));
@@ -126,7 +136,7 @@ async function openEditor(n=null,preset={}){
  try{
   const projects=[];let off=0;for(;;){const rows=await api('nodes?type=project&limit=100&offset='+off);if(run!==editorSequence)return;projects.push(...rows);if(rows.length<100)break;off+=100;if(off>100000)throw Error('Liste de projets trop longue.');}
   const associated=n?.project_id||preset.project_id||'';const choices=[['','Aucun'],...projects.filter(p=>p.id!==n?.id).map(p=>[p.id,p.title])];if(associated&&!choices.some(x=>x[0]===associated))choices.push([associated,'Projet associé indisponible']);appendOptions($('project'),choices);$('project').value=associated;
-  if(n){const links=await api('nodes/'+n.id+'/relations');if(run!==editorSequence)return;renderLinks(n,links);if(n.type==='document')await renderDocument(n,run);if(run!==editorSequence)return;await renderSuggestions(n,run);if(run!==editorSequence)return;}
+  if(n){const links=await api('nodes/'+n.id+'/relations');if(run!==editorSequence)return;renderLinks(n,links);if(n.type==='document')await renderDocument(n,run);if(run!==editorSequence)return;await renderSuggestions(n,run);if(run!==editorSequence)return;await renderReview(n,run);if(run!==editorSequence)return;}
   $('save').disabled=!writable();
  }catch(e){if(run===editorSequence)$('editor-error').textContent=e.message}
 }
@@ -140,11 +150,24 @@ async function renderDocument(n,run){
  for(const d of info.duplicates)root.append(relatedButton(d.node_id,'Fichier identique : '+d.title));
  }else if(writable()){const input=make('input');input.type='file';input.accept='.pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv,.json';input.setAttribute('aria-label','Sélectionner un fichier');const choose=button('Joindre le fichier',async()=>{const f=input.files?.[0];if(!f)return $('editor-error').textContent='Sélectionne un fichier.';if(editorDirty)return $('editor-error').textContent='Enregistre les modifications de la fiche avant de joindre un fichier.';if(f.size>524288||!f.size)return $('editor-error').textContent='Fichier limité à 512 Kio, non vide.';choose.disabled=true;input.disabled=true;try{const bytes=new Uint8Array(await f.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));await api('nodes/'+n.id+'/file','POST',{filename:f.name,data_base64:btoa(binary)});if(run!==editorSequence)return;await renderDocument(n,run);$('editor-error').textContent='';}catch(e){if(run===editorSequence)$('editor-error').textContent=e.message;}finally{choose.disabled=false;input.disabled=false;}},'primary');root.append(make('p','Un fichier par fiche, 512 Kio maximum. Pour une nouvelle version, crée une nouvelle fiche.'),input,choose);}else root.append(make('p','Aucun fichier joint.'));
 }
+async function renderReview(n,run){
+ if(!['knowledge','skill','decision','report'].includes(n.type))return;
+ const root=$('memory-suggestions'),section=make('div',undefined,'panel');section.append(make('h2','Qualité et versions'));
+ root.append(section);
+ try{const data=await api('nodes/'+n.id+'/review');if(run!==editorSequence)return;
+ section.append(make('p',data.stale?'À relire : dernière modification il y a plus de 90 jours.':'Pas de signalement d’ancienneté.'));
+ if(data.missing_source)section.append(make('p','Source non renseignée.'));
+ if(data.reliability)section.append(make('p','Fiabilité déclarée : '+data.reliability));
+ for(const x of data.variants)section.append(relatedButton(x.id,'Variante à vérifier : '+x.title),make('p',x.excerpt));
+ const history=make('details');history.append(make('summary','Versions enregistrées ('+data.versions.length+')'));section.append(history);
+ for(const v of data.versions){const row=make('div');const show=button('Version '+v.revision+' · '+displayDate(v.happened_at),async()=>{try{const old=await api('nodes/'+n.id+'/versions/'+v.id);if(run!==editorSequence)return;const snapshot=old.snapshot;details.replaceChildren(make('pre',snapshot.content||'','document-text'));if(writable())details.append(button('Reprendre ce texte dans le brouillon',()=>{if(run!==editorSequence)return;if(editorDirty&&!confirm('Remplacer le texte du brouillon ?'))return;$('content').value=snapshot.content||'';editorDirty=true;preview(false);$('editor-error').textContent='Brouillon repris : enregistre pour créer une nouvelle version.';}));}catch(e){if(run===editorSequence)details.replaceChildren(make('p',e.message));}});const details=make('div');row.append(show,details);history.append(row);}
+ }catch(e){if(run===editorSequence)section.append(make('p','Historique indisponible : '+e.message))}
+}
 async function renderSuggestions(n,run){
  const root=$('memory-suggestions');root.replaceChildren();let data;try{data=await api('nodes/'+n.id+'/suggestions');}catch(e){if(run===editorSequence)root.append(make('p','Suggestions indisponibles : '+e.message));return;}
  if(run!==editorSequence||!data.suggestions.length)return;
- root.append(make('h2','Suggestions de rapprochement'),make('p','Mots du titre en commun avec la mémoire. Hypothèses à vérifier.'));
- for(const x of data.suggestions){const row=make('div',undefined,'panel');row.append(relatedButton(x.id,x.title+' · '+types[x.type]),make('p',x.excerpt));if(writable())row.append(button('Confirmer le rapprochement',async()=>{if(editorDirty)return $('editor-error').textContent='Enregistre tes modifications avant de créer un lien.';try{await api('relations','POST',{source_id:n.id,target_id:x.id,type:'related_to',justification:'Rapprochement lexical confirmé manuellement',confidence:1});if(run!==editorSequence)return;renderLinks(n,await api('nodes/'+n.id+'/relations'));await renderSuggestions(n,run);}catch(e){$('editor-error').textContent=e.message}}));root.append(row);}
+ root.append(make('h2','Suggestions de rapprochement'),make('p','Mots du titre ou tags en commun avec la mémoire. Hypothèses à vérifier.'));
+ for(const x of data.suggestions){const row=make('div',undefined,'panel');row.append(relatedButton(x.id,x.title+' · '+types[x.type]),make('p',x.excerpt));if(writable())row.append(button('Confirmer le rapprochement',async()=>{if(editorDirty)return $('editor-error').textContent='Enregistre tes modifications avant de créer un lien.';try{await api('relations','POST',{source_id:n.id,target_id:x.id,type:'related_to',justification:'Rapprochement lexical confirmé manuellement',confidence:1});if(run!==editorSequence)return;renderLinks(n,await api('nodes/'+n.id+'/relations'));await renderSuggestions(n,run);await renderReview(n,run);}catch(e){$('editor-error').textContent=e.message}}));root.append(row);}
 }
 function renderLinks(n,links){const root=$('linked');root.replaceChildren(make('h2','Relations'));if(!links.length)root.append(make('p','Aucune relation.','muted'));
  for(const l of links){const p=make('div',undefined,'panel relation-row'),out=l.source_id===n.id;const target=out?l.target_id:l.source_id;p.append(relatedButton(target,(out?'Vers : ':'Depuis : ')+(out?l.target_title:l.source_title)),make('p',l.type+' · '+(l.status==='suggested'?'Suggestion':'Confirmée')+' · '+l.justification));if(writable()&&l.type!=='belongs_to'){if(l.status==='suggested')p.append(button('Confirmer',()=>setRelation(l.id,'confirmed',n)));p.append(button('Retirer',()=>setRelation(l.id,'rejected',n)));}root.append(p)}
