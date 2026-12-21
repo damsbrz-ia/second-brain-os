@@ -36,3 +36,5 @@ input,select,textarea{background:#15161a;border-color:#ffffff20}
 @media(max-width:700px){.toolbar #search-btn,.toolbar #filter-toggle{padding:9px 10px;font-size:12px}.toolbar{gap:5px}.toolbar #search{padding:10px;font-size:16px;min-width:0}}
 
 .document-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;line-height:1.55;font-size:.9rem;background:#141417;padding:1rem;border-radius:12px} #document-file,#memory-suggestions{margin-top:1rem} #document-file input[type=file]{max-width:100%;margin:.6rem 0}
+
+.usage-stats{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}.usage-stats .metric b{font-size:clamp(18px,4vw,28px);overflow-wrap:anywhere}.usage-stats .metric small{display:block;overflow-wrap:anywhere;line-height:1.45}.usage-stats .metric:last-child{grid-column:auto}
