@@ -72,3 +72,13 @@ input,select,textarea{background:#15161a;border-color:#ffffff20}
 .galaxy-immersive .galaxy-canvas{height:65vh;height:65dvh;max-height:none;min-height:240px}
 .galaxy-immersive .galaxy-controls{position:sticky;top:0;padding:.5rem 0;background:#060710e8;z-index:1}
 @media(max-width:700px){.galaxy-controls button{min-height:42px}.galaxy-canvas{height:53vh;height:53dvh;min-height:260px}}
+
+/* V0.15 — factual evolution, accessible touch targets. */
+.health-row{padding:.75rem 0;border-bottom:1px solid #ffffff18;overflow-wrap:anywhere}
+.health-row p{margin:.35rem 0;font-size:.86rem}
+.evolution-list{display:grid;gap:.45rem;margin:1rem 0}
+.evolution-row{display:grid;grid-template-columns:6.5rem minmax(0,1fr) 3.5rem;gap:.5rem;align-items:center;font-size:.78rem}
+.evolution-row strong{text-align:right;font-variant-numeric:tabular-nums}
+.evolution-track{height:9px;border-radius:20px;overflow:hidden;background:#26202b}
+.evolution-track span{height:100%;display:block;background:linear-gradient(90deg,#ff994c,#f4c280);border-radius:20px}
+.galaxy-controls input[hidden]{display:none}
