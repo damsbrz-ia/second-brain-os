@@ -1,3 +1,4 @@
+import {verifySharedBackup,MAX_SHARED_BACKUP} from '../public/shared-backup.mjs';
 // Les tables de collaboration n'ont aucune référence vers les nœuds privés.
 const owner={id:'owner',role:'owner',label:'Propriétaire'};
 const now=()=>new Date().toISOString();
@@ -105,6 +106,45 @@ export async function sharedHistory(env,a,key){
  return all(env,`SELECT h.* FROM shared_history h JOIN shared_spaces s ON s.id=h.space_id
  WHERE s.id=? AND ${guard(a)} ${ownerOnly} ORDER BY h.id DESC LIMIT 50`,key,...params(a));
 }
+// Snapshot SQL unique : contenu et journal issus du même état. Aucune table d'accès.
+async function exportSpace(env,a,key){
+ mustOwner(a);id(key);
+ const r=await first(env,`SELECT s.label,s.kind,
+ (SELECT count(*) FROM shared_history WHERE space_id=s.id) AS history_total,
+ CASE WHEN (SELECT coalesce(sum(length(CAST(json_object('title',title,'content',content) AS BLOB))+1),0)
+ FROM shared_entries WHERE space_id=s.id)<=? THEN
+ (SELECT json_group_array(json_object('title',title,'content',content)) FROM (SELECT title,content FROM shared_entries WHERE space_id=s.id ORDER BY id)) END AS entries_json,
+ (SELECT json_group_array(json_object('action',action,'actor_label',actor_label,'revision',revision,'happened_at',happened_at))
+ FROM (SELECT action,actor_label,revision,happened_at FROM shared_history WHERE space_id=s.id ORDER BY id DESC LIMIT 100)) AS history_json
+ FROM shared_spaces s WHERE s.id=?`,MAX_SHARED_BACKUP,key);
+ if(!r)fail(404,'Espace introuvable');
+ if(r.entries_json===null)fail(413,'Espace trop volumineux pour une sauvegarde de 512 Kio');
+ const p={format:'sbos-shared-v1',exported_at:now(),space:{label:r.label,kind:r.kind},entries:JSON.parse(r.entries_json),history:JSON.parse(r.history_json),history_total:r.history_total};
+ try{return verifySharedBackup(p);}catch{fail(413,'Sauvegarde trop volumineuse ou incompatible ; aucun export partiel');}
+}
+async function restoreSpace(env,a,data){
+ mustOwner(a);object(data);
+ const label=string(data.label,100),restoreId=id(data.restore_id);
+ let p;try{p=verifySharedBackup(data.backup);}catch(e){fail(400,e.message);}
+ const at=now();
+ // Les trois écritures D1 sont atomiques. Le NOT NULL bloque la limite et la PK bloque les rejeux.
+ // Aucun membre, jeton, ancienne révision, ID ou auteur n'est réimporté.
+ const batch=[
+  db(env,`INSERT INTO shared_spaces(id,label,kind,created_at) VALUES(?,CASE WHEN (SELECT count(*) FROM shared_spaces)<100 THEN ? ELSE NULL END,?,?)`,restoreId,label,p.space.kind,at),
+  db(env,`INSERT INTO shared_entries(id,space_id,title,content,created_at,updated_at,updated_by)
+  SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(2))||'-'||hex(randomblob(6))),?,
+  json_extract(value,'$.title'),json_extract(value,'$.content'),?,?,'owner' FROM json_each(?)`,restoreId,at,at,JSON.stringify(p.entries)),
+  db(env,`INSERT INTO shared_history(space_id,object_id,action,actor_id,actor_label,happened_at) VALUES(?,?,'restore','owner','Propriétaire',?)`,restoreId,restoreId,at)
+ ];
+ try{await env.DB.batch(batch);}catch(e){if(/UNIQUE|NOT NULL/i.test(String(e)))fail(409,'Identifiant déjà utilisé ou limite de 100 espaces atteinte ; aucune donnée écrasée');throw e;}
+ return {id:restoreId,label,kind:p.space.kind,restored:p.entries.length};
+}
+async function downgrade(env,a,key,child){
+ mustOwner(a);await space(env,a,key);
+ const row=await first(env,`UPDATE shared_access SET role='read' WHERE id=? AND space_id=? AND role='write' AND revoked_at IS NULL AND (joined_at IS NOT NULL OR expires_at>?) RETURNING ${accessColumns}`,id(child),key,Date.now());
+ if(!row)fail(409,'Accès non modifiable ou déjà en lecture seule');
+ return row;
+}
 export async function shareRoute(req,env,a,url,body,json){
  const p=url.pathname.slice('/api/shared'.length),m=req.method;
  const origin=req.headers.get('Origin');
@@ -113,10 +153,12 @@ export async function shareRoute(req,env,a,url,body,json){
  if(!a)fail(401,'Clé d’accès requise ou révoquée');
  if(p==='/session'&&m==='GET')return json({actor:a});
  if(p==='/spaces'&&m==='GET')return json(await listSpaces(env,a));
+ if(p==='/restore'&&m==='POST'){mustOwner(a);return json(await restoreSpace(env,a,await body(req,MAX_SHARED_BACKUP+8192)),201);}
  if(p==='/spaces'&&m==='POST')return json(await createSpace(env,a,await body(req,4000)),201);
- const parts=p.match(/^\/spaces\/([^/]+)\/(entries|history|access)(?:\/([^/]+))?$/);
+ const parts=p.match(/^\/spaces\/([^/]+)\/(entries|history|access|backup)(?:\/([^/]+))?$/);
  if(parts){
   const [,key,kind,child]=parts;id(key);
+  if(kind==='backup'&&m==='GET'&&!child)return json(await exportSpace(env,a,key));
   if(kind==='entries'&&m==='GET')return json(child?await entry(env,a,key,child):await entries(env,a,key,{offset:Number(url.searchParams.get('offset')??0)}));
   if(kind==='entries'&&m==='POST'&&!child)return json(await saveEntry(env,a,key,await body(req)),201);
   if(kind==='entries'&&m==='PATCH'&&child)return json(await saveEntry(env,a,key,await body(req),child));
@@ -125,6 +167,7 @@ export async function shareRoute(req,env,a,url,body,json){
    mustOwner(a);await space(env,a,key);
    if(m==='GET'&&!child)return json(await all(env,`SELECT ${accessColumns} FROM shared_access WHERE space_id=? ORDER BY created_at DESC,id LIMIT 100`,key));
    if(m==='POST'&&!child)return json(await invite(env,a,key,await body(req,4000)),201);
+   if(m==='PATCH'&&child){const data=object(await body(req,4000));if(data.role!=='read')fail(400,'Pour augmenter les droits, révoque puis crée une nouvelle invitation');return json(await downgrade(env,a,key,child));}
    if(m==='DELETE'&&child){
     const row=await first(env,'UPDATE shared_access SET revoked_at=?,invite_hash=NULL WHERE id=? AND space_id=? AND revoked_at IS NULL RETURNING id,revoked_at',now(),id(child),key);
     if(!row)fail(404,'Accès introuvable ou déjà révoqué');
