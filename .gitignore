@@ -7,3 +7,6 @@ node_modules/
 backups/
 exports/
 .DS_Store
+*.sbbackup
+second-brain-backup*.sql
+second-brain-export*.json
