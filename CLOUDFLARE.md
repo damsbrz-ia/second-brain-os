@@ -25,3 +25,6 @@ Après déploiement, vérifier que `GET /.well-known/oauth-authorization-server`
 
 ## V0.7 — sauvegarde chiffrée
 La procédure V0.7 dans BACKUP.md remplace l'ancien export JSON de l'interface : migration additive 0005, manifeste révisé, export exclusivement propriétaire, fichier .sbbackup chiffré sur l'appareil et vérification locale. D1 Time Travel Free reste automatique 7 jours pour le backend production ; copie indépendante manuelle, pas de R2. La restauration distante est destructive et nécessite accord explicite ; la restauration isolée par script est testée localement uniquement. Les quotas documentaires affichés ne sont pas les métriques du compte.
+
+### V0.9
+Migration additive 0006 pour des espaces vides et partagés. Voir [COLLABORATION.md](COLLABORATION.md) pour le déploiement et les limites de sauvegarde. Aucun nouveau secret ni binding.

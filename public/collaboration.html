@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#101010"><title>Collaboration · Second Brain OS</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/collaboration.css"><script type="module" src="/collaboration.mjs"></script></head>
+<body><main class="share-shell">
+<div class="share-head"><div class="brand-mark small">✳</div><div><p class="eyebrow">SECOND BRAIN OS</p><h1>Collaboration</h1></div><a class="secondary" href="/">Coffre personnel</a></div>
+<p class="muted">Les espaces partagés sont séparés du coffre personnel. Aucun projet ou dossier privé n’est partagé automatiquement.</p>
+<p id="share-status" role="status" aria-live="polite"></p>
+<section class="panel share-stack" id="share-lock">
+ <form id="share-login" class="share-stack"><h2>Ouvrir un espace</h2><label for="share-key">Ta clé personnelle d’accès</label><input id="share-key" type="password" maxlength="512" required autocomplete="off"><button class="primary" type="submit">Ouvrir</button></form>
+ <form id="share-redeem" class="share-stack" hidden><h2>Accepter l’invitation</h2><p>Ce lien n’est utilisable qu’une fois. Ta clé d’invité sera affichée une seule fois après acceptation.</p><button class="primary" type="submit">Accepter et obtenir ma clé</button></form>
+</section>
+<section class="panel share-stack" id="share-secret" hidden><h2 id="share-secret-title"></h2><p id="share-secret-help"></p><input id="share-secret-value" readonly autocomplete="off" aria-label="Lien ou clé à conserver"><div class="share-actions"><button class="secondary" type="button" id="share-copy">Copier</button><button class="secondary" type="button" id="share-hide-secret">Masquer</button></div></section>
+<div id="share-room" hidden>
+ <div class="share-actions"><span id="share-identity"></span><button class="secondary" id="share-refresh">Actualiser</button><button class="secondary" id="share-logout">Verrouiller</button></div>
+ <form id="share-new" class="panel share-stack" hidden><h2>Créer un espace vide</h2><label for="share-name">Nom</label><input id="share-name" maxlength="100" required><label for="share-kind">Type</label><select id="share-kind"><option value="project">Projet partagé</option><option value="folder">Dossier partagé</option></select><button class="primary" type="submit">Créer</button></form>
+ <div class="panel share-stack"><h2>Espaces</h2><label for="share-select">Choisir un espace</label><select id="share-select"></select><p id="share-empty">Aucun espace partagé.</p></div>
+ <section class="share-stack" id="share-selected" hidden>
+  <div class="panel share-stack"><h2>Fiches partagées</h2><div id="share-items" class="share-stack"></div><button class="secondary" type="button" id="share-more" hidden>Charger plus</button><button class="primary" type="button" id="share-add">Nouvelle fiche</button></div>
+  <section class="panel share-stack" id="share-sheet" hidden><h2 id="share-sheet-title">Fiche</h2><form id="share-editor" class="share-stack"><label for="share-title">Titre</label><input id="share-title" maxlength="200" required><label for="share-content">Texte ou Markdown</label><textarea id="share-content" maxlength="24000" rows="9"></textarea><div class="share-actions"><button class="primary" type="submit" id="share-save">Enregistrer</button><button class="secondary" type="button" id="share-close">Fermer</button></div></form></section>
+  <section class="panel share-stack" id="share-owner" hidden><h2>Invitations et accès</h2><form id="share-invite" class="share-stack"><label for="share-label">Nom de l’invité dans le journal</label><input id="share-label" maxlength="80" required><label for="share-role">Droits de l’invité</label><select id="share-role"><option value="read">Lecture seule</option><option value="write">Lecture et écriture</option></select><button class="primary" type="submit">Créer un lien à usage unique</button></form><div id="share-access" class="share-stack"></div></section>
+  <div class="panel share-stack"><h2>Historique</h2><div id="share-history" class="share-stack"></div></div>
+ </section>
+</div></main></body></html>

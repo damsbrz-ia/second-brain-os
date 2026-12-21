@@ -1,0 +1,7 @@
+.share-shell{width:min(100%,760px);margin:0 auto;padding:24px max(16px,env(safe-area-inset-left)) max(36px,env(safe-area-inset-bottom));display:grid;gap:12px}
+.share-shell [hidden]{display:none!important}.share-head,.share-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.share-head h1{margin:0}.share-head a{margin-inline-start:auto}.share-shell h2,.share-shell p{margin:0}
+.share-stack,#share-room{display:grid;gap:12px}.share-shell label{font-weight:600}.share-shell input,.share-shell select,.share-shell textarea{width:100%;font-size:16px}
+.share-shell button,.share-shell a{min-height:44px}.share-shell a{display:inline-flex;align-items:center}
+.share-list-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #ffffff25;overflow-wrap:anywhere}
+.share-shell textarea{resize:vertical}.share-shell #share-secret{border-color:#ff8c43}.share-list-item{text-align:left;overflow-wrap:anywhere;white-space:normal}

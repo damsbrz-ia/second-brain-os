@@ -204,7 +204,7 @@ test('V0.7 export interrompt une collecte avec modification concurrente',async()
 test('V0.8 MCP : contrat des arguments, notification sans écriture et version',async()=>{
  const {call,env}=setup();
  const rpc=(method,params={},id='req')=>call('/mcp','POST',{jsonrpc:'2.0',...(id===false?{}:{id}),method,params},env.WRITE_TOKEN);
- assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.8.0');
+ assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.9.0');
  const badType=await rpc('tools/call',{name:'search',arguments:{type:'autre'}});
  assert.equal(badType.data.error.code,-32602);
  const extra=await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Non',unexpected:true}}});
@@ -231,4 +231,48 @@ test('V0.8 MCP : listes bornées et lecture complète par ID',async()=>{
  const ctx=await rpc('project_context',{id:p.id});
  assert.equal(ctx.project.content_truncated,true);assert.equal(ctx.associated[0].content.length,1200);
  assert.equal((await call('/api/nodes/'+p.id+'/context')).data.associated[0].content,n.content);
+});
+
+test('V0.9 : invitations uniques, cloisonnement, révisions et révocation',async()=>{
+ const {env,sqlite,call}=setup();
+ sqlite.exec(readFileSync(new URL('../migrations/0006_collaboration.sql',import.meta.url),'utf8'));
+ const base='/api/shared';
+ const personal=(await create(call,'note','Fiche privée',{content:'privé'})).data;
+ const makeSpace=async(label,kind)=>(await call(base+'/spaces','POST',{label,kind})).data;
+ const a=await makeSpace('Projet A','project'),b=await makeSpace('Dossier B','folder');
+ const of=id=>base+'/spaces/'+id;
+ const invite=async (space,role,label)=>(await call(of(space)+'/access','POST',{role,label})).data;
+ const rd=await invite(a.id,'read','Lecteur'),wr=await invite(a.id,'write','Collaborateur');
+ assert.match(rd.invitation,/^sbi_/);
+ const redeemed=await Promise.all([0,1].map(()=>call(base+'/redeem','POST',{invitation:rd.invitation},'')));
+ assert.deepEqual(redeemed.map(x=>x.status).sort(),[201,400]);
+ const reader=redeemed.find(x=>x.status===201).data.key;
+ const writer=(await call(base+'/redeem','POST',{invitation:wr.invitation},'')).data.key;
+ assert.notEqual(writer,reader);
+ const xp=await invite(b.id,'read','Expiré');
+ sqlite.prepare('UPDATE shared_access SET expires_at=0 WHERE id=?').run(xp.id);
+ assert.equal((await call(base+'/redeem','POST',{invitation:xp.invitation},'')).status,400);
+ assert.equal((await call(base+'/session','GET',undefined,env.READ_TOKEN)).status,401);
+ assert.equal((await call(base+'/spaces','GET',undefined,reader)).data.length,1);
+ assert.equal((await call('/api/nodes/'+personal.id,'GET',undefined,writer)).status,401);
+ assert.equal((await call('/api/backup/manifest','GET',undefined,writer)).status,401);
+ assert.equal((await call(of(b.id)+'/entries','GET',undefined,writer)).status,404);
+ assert.equal((await call(of(a.id)+'/access','GET',undefined,writer)).status,403);
+ assert.equal((await call(base+'/spaces','POST',{kind:'project',label:'Non'},writer)).status,403);
+ assert.equal((await call(of(a.id)+'/entries','POST',{title:'Fiche',content:'Texte'},reader)).status,403);
+ const rw=await call(of(a.id)+'/entries','POST',{title:'Fiche',content:'Texte'},writer);assert.equal(rw.status,201);
+ const item=of(a.id)+'/entries/'+rw.data.id;
+ assert.equal((await call(item,'GET',undefined,reader)).data.content,'Texte');
+ assert.equal((await call(of(b.id)+'/entries/'+rw.data.id,'GET',undefined,env.OWNER_TOKEN)).status,404);
+ assert.equal((await call(item,'PATCH',{title:'Révision',content:'Nouveau',revision:1},writer)).data.revision,2);
+ assert.equal((await call(item,'PATCH',{title:'Perdu',content:'Ancien',revision:1},writer)).status,409);
+ const h=(await call(of(a.id)+'/history','GET',undefined,reader)).data;
+ assert.equal(h[0].actor_label,'Collaborateur');assert.deepEqual(h.map(x=>x.action),['update','create']);
+ const grants=(await call(of(a.id)+'/access')).data;
+ assert.ok(grants.every(x=>!Object.hasOwn(x,'key_hash')&&!Object.hasOwn(x,'invite_hash')));
+ assert.equal((await call(of(a.id)+'/access/'+wr.id,'DELETE')).status,200);
+ assert.equal((await call(item,'GET',undefined,writer)).status,401);
+ assert.equal((await call(item,'GET',undefined,reader)).data.revision,2);
+ assert.equal((await call('/api/nodes/'+personal.id)).data.content,'privé');
+ assert.equal((await call(base+'/spaces','GET',undefined,reader,{Origin:'https://other.invalid'})).status,403);
 });
