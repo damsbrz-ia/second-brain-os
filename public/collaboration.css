@@ -5,3 +5,13 @@
 .share-shell button,.share-shell a{min-height:44px}.share-shell a{display:inline-flex;align-items:center}
 .share-list-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #ffffff25;overflow-wrap:anywhere}
 .share-shell textarea{resize:vertical}.share-shell #share-secret{border-color:#ff8c43}.share-list-item{text-align:left;overflow-wrap:anywhere;white-space:normal}
+
+/* V0.16 — same neutral design system as the private vault. */
+.share-shell{width:min(100%,840px);padding-top:max(28px,env(safe-area-inset-top));gap:16px}
+.share-head{gap:12px;padding:10px 0 16px;border-bottom:1px solid var(--line)}
+.share-head h1{font-size:clamp(28px,5vw,42px)}
+.share-head .brand-mark{width:44px;height:44px}
+.share-shell .panel{margin:0}.share-stack,#share-room{gap:16px}
+.share-list-row{padding:14px 0;border-color:var(--line)}
+.share-shell #share-secret{border-color:var(--orange)}
+@media(max-width:400px){.share-head a{margin-inline-start:0;width:100%}}
