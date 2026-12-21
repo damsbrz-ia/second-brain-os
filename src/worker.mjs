@@ -1,3 +1,4 @@
+import {autonomyService,evolutionHistory,REVIEW_TYPES} from './memory-autonomy.mjs';
 import {intelligenceService,digestHistory} from './intelligence.mjs';
 import {missionService,MISSION_KINDS,MISSION_STATES} from './missions.mjs';
 import {recordUsage,usageSummary,missionUsageSummary} from './usage.mjs';
@@ -99,11 +100,14 @@ async function memoryVersion(env,key,version){
  if(!row)fail(404,'Version introuvable');return {id:row.id,happened_at:row.happened_at,snapshot:JSON.parse(row.snapshot)};
 }
 const missions=missionService({getNode,createNode,updateNode,all,first,fail,validObject,string});
+const autonomy=autonomyService({all,first,fail});
 const intelligence=intelligenceService({all,first,fail,getNode,missionContext,missions});
 const schemas={key:{type:'string',minLength:1,maxLength:100},query:{type:'string',maxLength:200},nodeType:{type:'string',enum:TYPES},node:{type:'object',properties:{title:{type:'string'},type:{type:'string',enum:TYPES},folder_id:{type:'string'},content:{type:'string'},tags:{type:'array',items:{type:'string'}},metadata:{type:'object'},project_id:{type:['string','null']},external_id:{type:['string','null']},revision:{type:'integer'},status:{type:'string',enum:STATES},importance:{type:'integer'},favorite:{type:'boolean'}},additionalProperties:false},rel:{type:'object',properties:{source_id:{type:'string'},target_id:{type:'string'},type:{type:'string'},justification:{type:'string'},confidence:{type:'number'},status:{type:'string'}},required:['source_id','target_id','type','justification'],additionalProperties:false}};
 const short={type:'string',minLength:1,maxLength:250}, long={type:'string',minLength:1,maxLength:12000}, list={type:'array',maxItems:20,items:{type:'string',minLength:1,maxLength:500}};
 const reportFields={mission_id:schemas.key,request_id:schemas.key,title:short,work_done:long,results:long,...Object.fromEntries(['features','decisions','files','issues','fixes','tests','remaining','next_steps','knowledge','skills'].map(k=>[k,list]))};
 const toolset=[
+ ['memory_health','Page de contrôle structurel : sources, validation des skills, couverture des projets, divergences possibles. Lecture seule, 25 fiches ; pagination avec revision.',false,{type:{type:'string',enum:REVIEW_TYPES},after:schemas.key,revision:schemas.key,limit:{type:'integer',minimum:1,maximum:25}},[],autonomy.review],
+ ['memory_evolution','Instantanés quotidiens de comptage par type, liens et évolution, 30 jours maximum.',false,{},[],evolutionHistory],
  ['smart_prepare_mission','Sélection lexicale automatique et contexte dans un budget JSON global ; aucun travail exécuté',false,{id:schemas.key,q:schemas.query,max_chars:{type:'integer',minimum:2500,maximum:20000}},['id'],intelligence.prepare],
  ['priority_board','Échéances déclarées et importance des objectifs, projets et tâches ouverts (25 max.)',false,{project_id:schemas.key},[],(e,a)=>intelligence.priorities(e,a.project_id)],
  ['memory_divergences','Comparer des variantes du même titre, pas des contradictions certaines',false,{id:schemas.key},['id'],(e,a)=>intelligence.conflicts(e,a.id)],
@@ -151,7 +155,7 @@ export async function mcp(req,env,s,tools=toolset){
  if(!obj(a)||a.jsonrpc!=='2.0'||typeof a.method!=='string'||!a.method||(rid!==undefined&&!validId))return error(-32600,'Invalid request',400);
  if(rid===undefined)return new Response(null,{status:202,headers:{'Cache-Control':'no-store'}});
  if(a.params!==undefined&&!obj(a.params))return error(-32602,'Invalid params');
- if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.14.0'},capabilities:{tools:{}}});
+ if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.15.0'},capabilities:{tools:{}}});
  if(a.method==='ping')return result({});
  if(a.method==='tools/list')return result({tools:tools.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:false,openWorldHint:false}}))});
  if(a.method==='tools/call'){
@@ -175,6 +179,8 @@ async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method
  const review=p.match(/^\/api\/nodes\/([^/]+)\/(review|versions\/([0-9]+))$/);if(review&&m==='GET')return json(review[2]==='review'?await memoryReview(env,review[1]):await memoryVersion(env,review[1],Number(review[3])));
  const doc=p.match(/^\/api\/nodes\/([^/]+)\/(file|file-download|suggestions)$/);
  if(doc){const node=await getNode(env,doc[1]);if(doc[2]==='file'&&m==='GET')return json(await fileInfo(env,node,true));if(doc[2]==='file'&&m==='POST')return json(await uploadFile(env,node,await body(req,720000)),201);if(doc[2]==='file-download'&&m==='GET')return json(await downloadFile(env,node));if(doc[2]==='suggestions'&&m==='GET')return json({suggestions:await suggestedMemory(env,node)});}
+ if(p==='/api/memory-health'&&m==='GET')return json(await autonomy.review(env,{...(u.searchParams.has('type')?{type:u.searchParams.get('type')}:{}),...(u.searchParams.has('after')?{after:u.searchParams.get('after')}:{}),...(u.searchParams.has('revision')?{revision:u.searchParams.get('revision')}:{}),...(u.searchParams.has('limit')?{limit:Number(u.searchParams.get('limit'))}:{})}));
+ if(p==='/api/memory-evolution'&&m==='GET')return json(await evolutionHistory(env));
  if(p==='/api/galaxy'&&m==='GET')return json(await intelligence.galaxy(env,u.searchParams));
  if(p==='/api/priorities'&&m==='GET')return json(await intelligence.priorities(env,u.searchParams.get('project_id')));
  if(p==='/api/daily-digest'&&m==='GET')return json(await digestHistory(env));
