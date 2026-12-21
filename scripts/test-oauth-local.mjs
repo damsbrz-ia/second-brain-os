@@ -27,6 +27,7 @@ try{
  for(const line of readFileSync(new URL('../migrations/0006_collaboration.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  statement='';trigger=false;
  for(const line of readFileSync(new URL('../migrations/0007_shared_permissions.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ for(const line of readFileSync(new URL('../migrations/0008_memory_usage.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -76,6 +77,7 @@ try{
  const list=await (await rpc('tools/list',{},rw.access_token)).json();assert.ok(list.result.tools.some(t=>t.name==='create_node'));assert.ok(list.result.tools.some(t=>t.name==='create_folder'));
  const created=await (await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'TEST LOCAL OAuth uniquement'}}},rw.access_token)).json();assert.ok(!created.result.isError);const node=JSON.parse(created.result.content[0].text);assert.ok(node.id);
  const fetched=await (await rpc('tools/call',{name:'get_node',arguments:{id:node.id}},rw.access_token)).json();assert.equal(JSON.parse(fetched.result.content[0].text).id,node.id);
+ const meter=await db.prepare('SELECT sum(calls) AS calls FROM mcp_usage_daily').first();assert.ok(meter.calls>=1);assert.equal((await fetched.result.content[0].text).length>0,true);console.log('PASS real D1 MCP usage aggregation');
  const fresh=await checkStatus(await postForm('/oauth/token',{grant_type:'refresh_token',client_id:client,refresh_token:rw.refresh_token,resource}),200,'refresh');const refreshed=await fresh.json();assert.ok(refreshed.access_token);assert.equal((await rpc('tools/list',{},refreshed.access_token)).status,200);
  const cronWorker=await mf.getWorker('oauth-test');
  const cronResult=await cronWorker.scheduled({cron:'7 * * * *',scheduledTime:Date.now()});assert.equal(cronResult.outcome,'ok');
@@ -111,7 +113,9 @@ try{
  const readerList=await (await rpc('tools/list',{},reader.tokens.access_token)).json();
  assert.ok(readerList.result.tools.every(x=>x.annotations.readOnlyHint&&x.name.startsWith('shared_')));
  const refused=await (await rpc('tools/call',{name:'get_node',arguments:{id:doc.id}},bearer)).json();assert.ok(refused.error);
+ const beforeGuest=(await db.prepare('SELECT sum(calls) AS calls FROM mcp_usage_daily').first()).calls;
  const saved=await (await rpc('tools/call',{name:'shared_create_entry',arguments:{space_id:shared.id,title:'Essai partagé',content:'Fiche fictive'}},bearer)).json();
+ assert.equal((await db.prepare('SELECT sum(calls) AS calls FROM mcp_usage_daily').first()).calls,beforeGuest);
  const v=JSON.parse(saved.result.content[0].text);assert.equal(v.space_id,shared.id);
  assert.equal((await req('/api/nodes',{headers:{Authorization:'Bearer '+guest.invited.key}})).status,401);
  const ownerHeaders={Authorization:'Bearer '+OWNER};

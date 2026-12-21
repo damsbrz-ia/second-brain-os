@@ -16,12 +16,14 @@ function find(root,text){if(root.textContent===text)return root;for(const c of r
 function contains(root,text){if(root.textContent?.includes(text))return true;return root.children?.some(c=>contains(c,text))}
 async function until(fn){for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,5));}throw Error('UI did not update')}
 test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aperçu et calendrier via Worker local',async()=>{
- const sql=new DatabaseSync(':memory:');for(const name of ['0001_init.sql','0003_automations.sql','0004_documents.sql','0005_backup.sql'])sql.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
+ const sql=new DatabaseSync(':memory:');for(const name of ['0001_init.sql','0003_automations.sql','0004_documents.sql','0005_backup.sql','0008_memory_usage.sql'])sql.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
  const env={OWNER_TOKEN:'x'.repeat(48),DB:{prepare(q){return{bind(...p){const s=sql.prepare(q);return{async all(){return {results:s.all(...p)}},async first(){return s.get(...p)||null},async run(){return {meta:{changes:Number(s.run(...p).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};
  const actualFetch=async(path,opt={})=>worker.fetch(new Request('https://local.test'+path,{...opt,headers:{Authorization:'Bearer '+env.OWNER_TOKEN,...opt.headers}}),env);
  async function create(n){const r=await actualFetch('/api/nodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(n)});assert.equal(r.status,201);return r.json();}
  const p=await create({type:'project',title:'Fixture projet'});
  const task=await create({type:'task',title:'Fixture tâche',project_id:p.id,status:'planned'});
+ const knowledge=await create({type:'knowledge',title:'Fixture connaissance',content:'ancien texte'});
+ await actualFetch('/api/nodes/'+knowledge.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:1,content:'nouveau texte'})});
  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');const ids=Object.fromEntries([...html.matchAll(/<([a-z]+)[^>]*\bid="([^"]+)"/g)].map(m=>[m[2],new E(m[1])]));
  const originals={document:globalThis.document,fetch:globalThis.fetch,confirm:globalThis.confirm};
  globalThis.document={getElementById:id=>ids[id],createElement:t=>new E(t),createTextNode:text=>Object.assign(new E('#text'),{textContent:text})};
@@ -40,7 +42,7 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  ids.token.value=env.OWNER_TOKEN;
  await Promise.all([ids['login-form'].fire('submit'),ids['login-form'].fire('submit')]);
  assert.equal(sessionCalls,1);
- assert.equal(ids.app.hidden,false);assert.equal(ids['page-title'].textContent,'Accueil');assert.ok(contains(ids.dashboard,'Fixture projet'));
+ assert.equal(ids.app.hidden,false);assert.equal(ids['page-title'].textContent,'Accueil');assert.ok(contains(ids.dashboard,'Fixture projet'));assert.ok(contains(ids.dashboard,'Consommation MCP'));assert.ok(contains(ids.dashboard,'Cette semaine'));assert.ok(contains(ids.dashboard,'≈ 0'));
  const card=ids.dashboard.children.flatMap(x=>x.children).flatMap(x=>x.children).find(e=>e.tagName==='BUTTON'&&contains(e,'Fixture projet'));
  assert.ok(card);await card.fire('click');await until(()=>contains(ids.items,'Fixture tâche'));
  assert.equal(ids['page-title'].textContent,'Fixture projet');assert.ok(contains(ids.dashboard,'0 %'));
@@ -64,11 +66,17 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  assert.ok(contains(ids['document-file'],'caractères indexés'));
  await ids.close.fire('click');ids.search.value='ecologie';await ids['search-btn'].fire('click');await until(()=>contains(ids.items,'Fixture document'));
  const settings=find(ids.nav,'▰  Paramètres');assert.ok(settings);await settings.fire('click');await until(()=>contains(ids.dashboard,'Télécharger une sauvegarde chiffrée'));
+ assert.ok(contains(ids.dashboard,'Depuis le début'));
  const panel=ids.dashboard.children.find(e=>contains(e,'Télécharger une sauvegarde chiffrée'));assert.ok(panel);
  const passwords=panel.children.filter(e=>e.type==='password');assert.equal(passwords.length,3);
  passwords[0].value=passwords[1].value='phrase secrète locale de test';
  let saved;const createUrl=URL.createObjectURL, revoke=URL.revokeObjectURL, timer=globalThis.setTimeout;
  URL.createObjectURL=b=>{saved=b;return 'blob:local-test';};URL.revokeObjectURL=()=>{};globalThis.setTimeout=(fn,ms,...a)=>ms===30000?0:timer(fn,ms,...a);
  try{await find(panel,'Télécharger une sauvegarde chiffrée').fire('click');assert.ok(saved);assert.equal(passwords[0].value,'');const input=panel.children.find(e=>e.type==='file');input.files=[saved];passwords[2].value='phrase secrète locale de test';await find(panel,'Vérifier la sauvegarde').fire('click');assert.ok(contains(panel,'Intégrité vérifiée'));}finally{URL.createObjectURL=createUrl;URL.revokeObjectURL=revoke;globalThis.setTimeout=timer;}
+ const know=find(ids.nav,'▰  Connaissances');assert.ok(know);await know.fire('click');await until(()=>contains(ids.items,'Fixture connaissance'));
+ const item=ids.items.children.find(e=>contains(e,'Fixture connaissance'));await item.fire('click');await until(()=>contains(ids['memory-suggestions'],'Qualité et versions')&&!ids.save.disabled);
+ const findVersion=root=>root.textContent?.startsWith('Version 1 ·')?root:(root.children||[]).map(findVersion).find(Boolean);
+ const previous=findVersion(ids['memory-suggestions']);assert.ok(previous);await previous.fire('click');await until(()=>contains(ids['memory-suggestions'],'ancien texte'));
+ await find(ids['memory-suggestions'],'Reprendre ce texte dans le brouillon').fire('click');assert.equal(ids.content.value,'ancien texte');assert.equal((await (await actualFetch('/api/nodes/'+knowledge.id)).json()).content,'nouveau texte');
  }finally{Object.assign(globalThis,originals);sql.close();}
 });

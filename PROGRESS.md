@@ -121,3 +121,6 @@ Capture iPhone de Paramètres > Automatisations : premier lot le 21 décembre 20
 
 ## 21 décembre 2026 — V0.10 Collaboration protégée
 Travail : format de copie chiffrée .sbspace par espace (coffre exclu), snapshot SQL cohérent, restauration atomique sous nouvel identifiant sans membres, limitation explicite à 512 Kio, historique d'origine archivé dans le fichier (100 événements maximum), réduction de droits explicite auditée (migration 0007), protection contre la collision des clés propriétaire/déléguées et préfixes réservés aux invitations/invités, verrouillage de la session sur retour historique Safari. Pas de nouvel outil MCP privilégié ; les droits courants sont revérifiés. Aucun ancien projet, dépense ou déploiement. Tests locaux et procédure iPhone dans TEST_REPORT.md et COLLABORATION.md.
+
+## V0.11 — 21 décembre 2026
+Mémoire FTS contextuelle et budget d’extraits, variantes et historique des connaissances/skills/décisions/rapports, suggestions titre/tags, compteur MCP privé estimé par jour/semaine/mois/all time. Migration additive 0008 et guide MEMORY_V011.md ; aucun service payant ni import de projets. Tests locaux et validation production distingués dans TEST_REPORT.md.
