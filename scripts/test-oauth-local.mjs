@@ -30,6 +30,7 @@ try{
  for(const line of readFileSync(new URL('../migrations/0008_memory_usage.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  for(const line of readFileSync(new URL('../migrations/0009_mission_usage.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  for(const line of readFileSync(new URL('../migrations/0010_daily_digest.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ for(const line of readFileSync(new URL('../migrations/0011_memory_evolution.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -164,5 +165,10 @@ try{
  const galaxy=await (await req('/api/galaxy',{headers:{Authorization:'Bearer '+OWNER}})).json();assert.ok(galaxy.rows.some(n=>n.id===mp.id));assert.ok(galaxy.rows.every(n=>!('content' in n)));
  assert.ok(!(await (await rpc('tools/list',{},reader.tokens.access_token)).json()).result.tools.some(t=>t.name==='smart_prepare_mission'));
  console.log('PASS V0.13 real D1 graph projection, daily Cron digest, smart mission OAuth and guest isolation');
+ const health=await missionCall('memory_health',{type:'project'},missionRead.access_token);assert.ok(health.rows.some(n=>n.id===mp.id));assert.ok(health.rows.every(n=>!('content' in n)));
+ const evolution=await missionCall('memory_evolution',{},missionRead.access_token);assert.equal(evolution.rows.length,1);assert.equal(evolution.rows[0].partial,false);
+ assert.equal((await req('/api/memory-health')).status,401);
+ const guestTools=(await (await rpc('tools/list',{},reader.tokens.access_token)).json()).result.tools;assert.ok(!guestTools.some(t=>['memory_health','memory_evolution'].includes(t.name)));
+ console.log('PASS V0.15 real D1 memory health, Cron evolution, OAuth read and guest isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
