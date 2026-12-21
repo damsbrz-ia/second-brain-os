@@ -8,7 +8,7 @@ import {collectBackup,encryptBackup,decryptBackup,verifyBackup} from '../public/
 import {restoreIsolated} from '../scripts/restore-backup.mjs';
 import worker from '../src/worker.mjs';
 import {maintain, githubWebhook} from '../src/automations.mjs';
-function setup(){const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0003_automations.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0004_documents.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0005_backup.sql',import.meta.url),'utf8'));const env={OWNER_TOKEN:'o'.repeat(48),READ_TOKEN:'r'.repeat(48),WRITE_TOKEN:'w'.repeat(48),DB:{prepare(sql){return{bind(...params){const prep=sqlite.prepare(sql);return{async all(){return {results:prep.all(...params)}},async first(){return prep.get(...params)||null},async run(){return{meta:{changes:Number(prep.run(...params).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};async function call(path,method='GET',data,token=env.OWNER_TOKEN,headers={}){const r=await worker.fetch(new Request('https://brain.test'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data!==undefined?{'Content-Type':'application/json'}:{}),...headers},...(data!==undefined?{body:JSON.stringify(data)}:{})}),env);return{status:r.status,data:r.headers.get('content-type')?.includes('json')?await r.json():await r.text(),headers:r.headers}};return{call,sqlite,env}}
+function setup(){const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../migrations/0001_init.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0003_automations.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0004_documents.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0005_backup.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('../migrations/0008_memory_usage.sql',import.meta.url),'utf8'));const env={OWNER_TOKEN:'o'.repeat(48),READ_TOKEN:'r'.repeat(48),WRITE_TOKEN:'w'.repeat(48),DB:{prepare(sql){return{bind(...params){const prep=sqlite.prepare(sql);return{async all(){return {results:prep.all(...params)}},async first(){return prep.get(...params)||null},async run(){return{meta:{changes:Number(prep.run(...params).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};async function call(path,method='GET',data,token=env.OWNER_TOKEN,headers={}){const r=await worker.fetch(new Request('https://brain.test'+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data!==undefined?{'Content-Type':'application/json'}:{}),...headers},...(data!==undefined?{body:JSON.stringify(data)}:{})}),env);return{status:r.status,data:r.headers.get('content-type')?.includes('json')?await r.json():await r.text(),headers:r.headers}};return{call,sqlite,env}}
 const create=(call,type,title,extra={})=>call('/api/nodes','POST',{type,title,...extra});
 test('structure initiale vierge et sécurité fail-closed',async()=>{const {call,env}=setup();assert.equal((await call('/api/nodes','GET',undefined,'')).status,401);assert.equal((await call('/api/nodes','GET',undefined,'incorrect')).status,401);assert.deepEqual((await call('/api/nodes')).data,[]);assert.deepEqual((await call('/api/history')).data,[]);assert.equal((await call('/api/folders')).data.length,30);assert.equal((await call('/api/folders','POST',{name:'Test'},env.READ_TOKEN)).status,403);assert.equal((await call('/api/nodes','GET',undefined,env.OWNER_TOKEN,{Origin:'https://other.test'})).status,403);assert.equal((await call('/')).headers.get('content-security-policy').includes("frame-ancestors 'none'"),true);});
 test('dossiers, notes, recherche, favoris, version et restauration',async()=>{const {call}=setup();const f=await call('/api/folders','POST',{name:'Essai isolé',parent_id:'knowledge'});assert.equal(f.status,201);const renamed=await call('/api/folders/'+f.data.id,'PATCH',{name:'Renommé'});assert.equal(renamed.data.name,'Renommé');const n=await create(call,'note','Vérification',{folder_id:f.data.id,content:'# Texte',tags:['Test'],favorite:true});assert.equal(n.status,201);assert.equal((await call('/api/nodes?favorite=1&tag=test&q=Texte')).data.length,1);const edit=await call('/api/nodes/'+n.data.id,'PATCH',{revision:1,content:'Version 2'});assert.equal(edit.data.revision,2);assert.equal((await call('/api/nodes/'+n.data.id,'PATCH',{revision:1,content:'Perte'})).status,409);assert.equal((await call('/api/nodes/'+n.data.id,'DELETE')).status,200);assert.equal((await call('/api/nodes/'+n.data.id)).status,404);assert.equal((await call('/api/nodes?trash=1')).data.length,1);assert.equal((await call('/api/nodes/'+n.data.id+'/restore','POST',{})).status,200);assert.equal((await call('/api/nodes/'+n.data.id)).data.content,'Version 2');assert.equal((await call('/api/history')).data.filter(h=>h.entity_id===n.data.id).length,4);});
@@ -204,7 +204,7 @@ test('V0.7 export interrompt une collecte avec modification concurrente',async()
 test('V0.8 MCP : contrat des arguments, notification sans écriture et version',async()=>{
  const {call,env}=setup();
  const rpc=(method,params={},id='req')=>call('/mcp','POST',{jsonrpc:'2.0',...(id===false?{}:{id}),method,params},env.WRITE_TOKEN);
- assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.10.0');
+ assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.11.0');
  const badType=await rpc('tools/call',{name:'search',arguments:{type:'autre'}});
  assert.equal(badType.data.error.code,-32602);
  const extra=await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Non',unexpected:true}}});
@@ -312,4 +312,42 @@ test('V0.10 clés propriétaires non ambiguës et exports fermés',async()=>{
  assert.equal((await call('/api/shared/spaces')).status,401);
  assert.equal((await call('/api/backup/manifest')).status,403);
  assert.equal((await call('/api/nodes')).status,403);
+});
+
+test('V0.11 usage MCP : octets mesurés, estimation, refus et périodes Paris',async()=>{
+ const {env,call,sqlite}=setup();
+ const {recordUsage,usageSummary,periods}=await import('../src/usage.mjs');
+ assert.deepEqual(periods(new Date('2027-01-03T23:01:00Z')),{day:'2027-01-04',week:'2027-01-04',month:'2027-01-01'});
+ assert.equal(periods(new Date('2026-07-31T22:01:00Z')).day,'2026-08-01');
+ const rpc=(name,args={},token=env.READ_TOKEN)=>call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}},token);
+ const allowed=await rpc('list_folders');assert.equal(allowed.headers.get('x-sb-usage-recorded'),'true');
+ const input=JSON.stringify({name:'list_folders',arguments:{}}),output=allowed.data.result.content[0].text;
+ const u=(await call('/api/usage')).data;assert.equal(u.totals.day.calls,1);assert.equal(u.totals.day.input_bytes,Buffer.byteLength(input));assert.equal(u.totals.day.output_bytes,Buffer.byteLength(output));assert.equal(u.totals.day.total_estimate,Math.ceil(Buffer.byteLength(input)/4)+Math.ceil(Buffer.byteLength(output)/4));
+ await rpc('get_node',{id:'missing'});await rpc('create_node',{node:{type:'note',title:'denied'}});await rpc('list_folders',{},'');assert.equal((await call('/api/usage')).data.totals.day.calls,1);
+ assert.equal((await call('/api/usage','GET',undefined,env.READ_TOKEN)).status,403);assert.equal((await call('/api/usage','GET',undefined,'')).status,401);
+ sqlite.exec('DELETE FROM mcp_usage_daily');sqlite.exec("UPDATE mcp_usage_start SET started_at='2026-12-01T00:00:00Z'");
+ for(const d of ['2026-12-31T23:10:00Z','2027-01-03T23:10:00Z','2027-01-04T10:00:00Z'])await recordUsage(env,{q:'é'},'é',new Date(d));
+ const t=(await usageSummary(env,new Date('2027-01-04T11:00:00Z'))).totals;
+ assert.equal(t.day.calls,2);assert.equal(t.week.calls,2);assert.equal(t.month.calls,3);assert.equal(t.all_time.calls,3);assert.equal(t.month.output_bytes,6);
+ assert.equal((await call('/api/export?table=mcp_usage_daily')).status,400);
+});
+test('V0.11 mémoire : FTS accent, budget, variantes, historique et isolation',async()=>{
+ const {call,env,sqlite}=setup();
+ const a=(await create(call,'knowledge','Énergie durable',{content:'ancienne version',metadata:{source:'',reliability:'non_verifiee'}})).data;
+ const b=(await create(call,'knowledge','Énergie durable',{content:'autre contenu'})).data;
+ await call('/api/nodes/'+a.id,'PATCH',{revision:1,content:'nouvelle version'});
+ sqlite.prepare("UPDATE nodes SET updated_at='2000-01-01T00:00:00Z' WHERE id=?").run(a.id);
+ const review=(await call('/api/nodes/'+a.id+'/review')).data;assert.equal(review.stale,true);assert.equal(review.missing_source,true);assert.equal(review.variants[0].id,b.id);
+ const old=review.versions.find(v=>v.revision===1);
+ assert.equal((await call('/api/nodes/'+a.id+'/versions/'+old.id)).data.snapshot.content,'ancienne version');
+ assert.equal((await call('/api/nodes/'+b.id+'/versions/'+old.id)).status,404);
+ assert.equal((await call('/api/nodes/'+a.id+'/review','GET',undefined,'')).status,401);
+ const ctx=(await call('/api/mission-context?q=energie&per_type=5')).data;assert.ok(ctx.groups.knowledge.some(n=>n.id===a.id));
+ for(let i=0;i<6;i++)await create(call,'skill','Énergie '+i,{content:'x'.repeat(1000)});
+ const small=(await call('/api/mission-context?q=energie&per_type=5&max_chars=1500')).data;assert.ok(small.omitted>0);assert.ok(JSON.stringify(small).length<=1500);
+ assert.equal((await call('/api/mission-context?q=energie&max_chars=100')).status,400);
+ const doc=(await create(call,'document','Un document',{content:''})).data;
+ await call('/api/nodes/'+doc.id+'/file','POST',{filename:'fixture.txt',data_base64:Buffer.from('électrolyse').toString('base64')});
+ assert.equal((await call('/api/mission-context?q=electrolyse')).data.groups.document[0].id,doc.id);
+ const r=await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'memory_review',arguments:{id:a.id}}},env.READ_TOKEN);assert.equal(JSON.parse(r.data.result.content[0].text).id,a.id);
 });
