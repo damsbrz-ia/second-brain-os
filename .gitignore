@@ -10,3 +10,5 @@ exports/
 *.sbbackup
 second-brain-backup*.sql
 second-brain-export*.json
+
+*.sbspace
