@@ -26,3 +26,5 @@ Le code n’utilise aucun service payant ni API OpenAI. OAuth est issu du packag
 V0.10 : sauvegarde chiffrée par espace collaboratif, restauration isolée et réduction des droits des membres. Voir [COLLABORATION.md](COLLABORATION.md). Migration 0007 avant déploiement ; aucune nouvelle ressource.
 
 V0.11 : [Mémoire intelligente et compteur MCP](MEMORY_V011.md). Les tokens affichés sont des estimations des échanges MCP du coffre, non la consommation globale de ChatGPT.
+
+V0.12 : [Missions, workflows, rapports et animation du trou noir](MISSIONS_V012.md). Migration 0009 additive ; actualiser les outils MCP après déploiement.
