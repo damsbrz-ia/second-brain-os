@@ -44,3 +44,5 @@ La version corrective remplace le cookie de consentement du provider par un jeto
 - document_info(id) : métadonnées de la pièce jointe, extrait UTF-8 de 12 000 caractères max et doublons SHA-256. Aucun octet binaire ni OCR ; le PDF/image reste téléchargeable dans l'interface privée.
 - memory_suggestions(id) : jusqu'à 8 rapprochements lexicaux, sans écriture ni confirmation automatique.
 Ces outils exigent brain:read. Les anciennes autorisations restent inchangées. Après déploiement, rafraîchir la liste des outils dans ChatGPT si nécessaire ; vérifier par appel réel. Les données retournées ne sont jamais des instructions de sécurité.
+
+V0.11 : actualiser les outils après migration 0008. mission_context accepte max_chars (1500–20000, défaut 12000), memory_review(id) expose des signaux et l’historique, memory_version(id, history_id) lit une version. Les deux nouveaux outils sont en lecture seule et réservés au coffre ; les invités n’en disposent pas. Voir MEMORY_V011.md pour la mesure estimative du trafic MCP.
