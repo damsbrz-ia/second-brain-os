@@ -28,7 +28,18 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  globalThis.fetch=actualFetch;globalThis.confirm=()=>true;
  try{
  await import('../public/app.mjs');
- ids.token.value=env.OWNER_TOKEN;await ids['login-form'].fire('submit');
+ let sessionCalls=0,staleAborted=false;
+ const fetchTracked=async(path,opt={})=>{
+  if(path==='/api/session')sessionCalls++;
+  if(path.startsWith('/api/nodes?')&&new URLSearchParams(path.split('?')[1]).get('q')==='test-annulation'){
+   return new Promise((resolve,reject)=>opt.signal.addEventListener('abort',()=>{staleAborted=true;reject(new DOMException('Aborted','AbortError'));},{once:true}));
+  }
+  return actualFetch(path,opt);
+ };
+ globalThis.fetch=fetchTracked;
+ ids.token.value=env.OWNER_TOKEN;
+ await Promise.all([ids['login-form'].fire('submit'),ids['login-form'].fire('submit')]);
+ assert.equal(sessionCalls,1);
  assert.equal(ids.app.hidden,false);assert.equal(ids['page-title'].textContent,'Accueil');assert.ok(contains(ids.dashboard,'Fixture projet'));
  const card=ids.dashboard.children.flatMap(x=>x.children).flatMap(x=>x.children).find(e=>e.tagName==='BUTTON'&&contains(e,'Fixture projet'));
  assert.ok(card);await card.fire('click');await until(()=>contains(ids.items,'Fixture tâche'));
@@ -40,7 +51,10 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  assert.ok(contains(ids['markdown-preview'],'<script>'));assert.ok(contains(ids['markdown-preview'],'texte'));
  await ids.editor.fire('submit');await until(()=>contains(ids.items,'Fixture nouvelle tâche'));assert.ok(contains(ids.dashboard,'50 %'));
  const cal=find(ids.nav,'◷  Calendrier');assert.ok(cal);await cal.fire('click');assert.ok(contains(ids['view-tools'],'Rendez-vous du mois'));assert.equal(ids['page-title'].textContent,'Calendrier');
+ ids.search.value='test-annulation';await ids['search-btn'].fire('click');
  const docs=find(ids.nav,'▰  Documents');assert.ok(docs);await docs.fire('click');
+ assert.equal(staleAborted,true);
+ assert.equal(ids['status'].textContent.includes('Aborted'),false);
  await ids['node-new'].fire('click');await until(()=>!ids.save.disabled);assert.equal(ids.type.value,'document');
  ids.title.value='Fixture document';await ids.editor.fire('submit');await until(()=>contains(ids.items,'Fixture document'));
  await ids.items.children[0].fire('click');await until(()=>!ids.save.disabled);

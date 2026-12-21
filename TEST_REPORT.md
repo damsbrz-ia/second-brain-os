@@ -42,3 +42,8 @@ Isoler un environnement de test, lancer tests CI et migrations, vérifier 401 sa
 
 ## V0.7 — 21 décembre 2026
 25/25 tests Node/SQLite : tests V0.6 préservés, manifeste et révision, export propriétaire (401 sans clé/403 lecture ou écriture), rejet concurrent, chiffrement et déchiffrement, falsification et mauvaise phrase rejetées, contrôle SHA-256/références, reconstruction réelle de SQLite neuve avec corbeille, historique et index FTS ; refus d'écraser une base et suppression de l'artefact partiel en cas d'erreur. Harnais DOM relié au Worker local : export .sbbackup via Blob simulé, vérification locale et effacement des champs de phrase. Ce n'est pas un test de téléchargement Safari réel. Dry-run Wrangler et test OAuth/D1 Miniflare : migration 0005, manifeste et export réels, jeton OAuth refusé pour export REST, autres tests réussis. Tests de production requis : export/présence Fichiers iOS, vérification locale avec bonne/mauvaise phrase, quotas compte, accès distant, compatibilité Safari/PWA. Restauration Time Travel distante non testée ni déclenchée ; la restauration isolée est locale seulement.
+
+## V0.8 · 21 décembre 2026
+- 27/27 avec npm test : suite précédente préservée, nouveaux contrôles des formats MCP et des résultats bornés. Le harnais DOM vérifie le double envoi de connexion et l’annulation de la lecture lors d’un changement de vue.
+- Build à blanc et scénario Miniflare/D1/KV réussis. Vérification du consentement lecture seule et du refus d’origine non autorisée, en plus de la suite intégration existante.
+- Safari sur iPhone et ChatGPT sur la V0.8 déployée ne sont pas testés ici. Voir AUDIT_V08.md.
