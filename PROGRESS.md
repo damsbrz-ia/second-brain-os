@@ -124,3 +124,6 @@ Travail : format de copie chiffrée .sbspace par espace (coffre exclu), snapshot
 
 ## V0.11 — 21 décembre 2026
 Mémoire FTS contextuelle et budget d’extraits, variantes et historique des connaissances/skills/décisions/rapports, suggestions titre/tags, compteur MCP privé estimé par jour/semaine/mois/all time. Migration additive 0008 et guide MEMORY_V011.md ; aucun service payant ni import de projets. Tests locaux et validation production distingués dans TEST_REPORT.md.
+
+## V0.12 — 21 décembre 2026
+Ajout de l'ouverture cinématique Canvas 2D (pictogrammes génériques, cinq secondes, passage et réduction des animations), registre de missions sur tâches, workflows sur skills, rapports structurés, propositions de connaissances à approuver, tableau de suivi et statistiques MCP par type de mission. Migration additive 0009. Aucun ancien projet importé, aucune dépense engagée, aucune galaxie 3D. Voir MISSIONS_V012.md et TEST_REPORT.md. Déploiement production et vérification iPhone restent à réaliser après fusion.
