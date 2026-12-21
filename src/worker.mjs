@@ -1,3 +1,4 @@
+import {intelligenceService,digestHistory} from './intelligence.mjs';
 import {missionService,MISSION_KINDS,MISSION_STATES} from './missions.mjs';
 import {recordUsage,usageSummary,missionUsageSummary} from './usage.mjs';
 import {ShareError,collaboratorKey,shareOwner,shareRoute,sharedTools} from './collaboration.mjs';
@@ -98,10 +99,15 @@ async function memoryVersion(env,key,version){
  if(!row)fail(404,'Version introuvable');return {id:row.id,happened_at:row.happened_at,snapshot:JSON.parse(row.snapshot)};
 }
 const missions=missionService({getNode,createNode,updateNode,all,first,fail,validObject,string});
+const intelligence=intelligenceService({all,first,fail,getNode,missionContext,missions});
 const schemas={key:{type:'string',minLength:1,maxLength:100},query:{type:'string',maxLength:200},nodeType:{type:'string',enum:TYPES},node:{type:'object',properties:{title:{type:'string'},type:{type:'string',enum:TYPES},folder_id:{type:'string'},content:{type:'string'},tags:{type:'array',items:{type:'string'}},metadata:{type:'object'},project_id:{type:['string','null']},external_id:{type:['string','null']},revision:{type:'integer'},status:{type:'string',enum:STATES},importance:{type:'integer'},favorite:{type:'boolean'}},additionalProperties:false},rel:{type:'object',properties:{source_id:{type:'string'},target_id:{type:'string'},type:{type:'string'},justification:{type:'string'},confidence:{type:'number'},status:{type:'string'}},required:['source_id','target_id','type','justification'],additionalProperties:false}};
 const short={type:'string',minLength:1,maxLength:250}, long={type:'string',minLength:1,maxLength:12000}, list={type:'array',maxItems:20,items:{type:'string',minLength:1,maxLength:500}};
 const reportFields={mission_id:schemas.key,request_id:schemas.key,title:short,work_done:long,results:long,...Object.fromEntries(['features','decisions','files','issues','fixes','tests','remaining','next_steps','knowledge','skills'].map(k=>[k,list]))};
 const toolset=[
+ ['smart_prepare_mission','Sélection lexicale automatique et contexte dans un budget JSON global ; aucun travail exécuté',false,{id:schemas.key,q:schemas.query,max_chars:{type:'integer',minimum:2500,maximum:20000}},['id'],intelligence.prepare],
+ ['priority_board','Échéances déclarées et importance des objectifs, projets et tâches ouverts (25 max.)',false,{project_id:schemas.key},[],(e,a)=>intelligence.priorities(e,a.project_id)],
+ ['memory_divergences','Comparer des variantes du même titre, pas des contradictions certaines',false,{id:schemas.key},['id'],(e,a)=>intelligence.conflicts(e,a.id)],
+ ['daily_digest','Lire les instantanés quotidiens de compteurs (30 jours max.)',false,{},[],digestHistory],
  ['start_mission','Créer une mission dans un projet existant, identifiant stable sur rejeu. Aucun travail exécuté automatiquement',true,{project_id:schemas.key,request_id:schemas.key,title:short,objective:long,kind:{type:'string',enum:MISSION_KINDS},workflow_id:schemas.key},['project_id','request_id','title','objective','kind'],missions.start],
  ['update_mission','Modifier explicitement le statut d’une mission avec révision actuelle',true,{id:schemas.key,revision:{type:'integer'},status:{type:'string',enum:MISSION_STATES}},['id','revision','status'],missions.change],
  ['mission_board','Consulter les missions et workflows (50 max.)',false,{project_id:schemas.key},[],(e,a)=>missions.board(e,a.project_id)],
@@ -145,7 +151,7 @@ export async function mcp(req,env,s,tools=toolset){
  if(!obj(a)||a.jsonrpc!=='2.0'||typeof a.method!=='string'||!a.method||(rid!==undefined&&!validId))return error(-32600,'Invalid request',400);
  if(rid===undefined)return new Response(null,{status:202,headers:{'Cache-Control':'no-store'}});
  if(a.params!==undefined&&!obj(a.params))return error(-32602,'Invalid params');
- if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.12.0'},capabilities:{tools:{}}});
+ if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.13.0'},capabilities:{tools:{}}});
  if(a.method==='ping')return result({});
  if(a.method==='tools/list')return result({tools:tools.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:false,openWorldHint:false}}))});
  if(a.method==='tools/call'){
@@ -155,7 +161,7 @@ export async function mcp(req,env,s,tools=toolset){
   const args=a.params.arguments===undefined?{}:a.params.arguments;
   if(!validInput(args,inputSchema(t)))return error(-32602,'Tool arguments do not match input schema');
   try{const value=await t[5](env,args),output=JSON.stringify(value);let recorded=null;
-   if(tools===toolset){try{await recordUsage(env,{name:t[0],arguments:args},output,new Date(),['start_mission','prepare_mission','update_mission','record_mission_report'].includes(t[0])?value.mission_kind:null);recorded=true;}catch{recorded=false;console.warn('MCP usage aggregate unavailable');}}
+   if(tools===toolset){try{await recordUsage(env,{name:t[0],arguments:args},output,new Date(),['start_mission','prepare_mission','smart_prepare_mission','update_mission','record_mission_report'].includes(t[0])?value.mission_kind:null);recorded=true;}catch{recorded=false;console.warn('MCP usage aggregate unavailable');}}
    const response=result({content:[{type:'text',text:output}]});
    if(recorded!==null)response.headers.set('X-SB-Usage-Recorded',String(recorded));return response;}
   catch(e){return result({isError:true,content:[{type:'text',text:(e instanceof HttpError||e instanceof DocumentError||e instanceof ShareError)?e.message:'Erreur interne'}]});}
@@ -169,6 +175,11 @@ async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method
  const review=p.match(/^\/api\/nodes\/([^/]+)\/(review|versions\/([0-9]+))$/);if(review&&m==='GET')return json(review[2]==='review'?await memoryReview(env,review[1]):await memoryVersion(env,review[1],Number(review[3])));
  const doc=p.match(/^\/api\/nodes\/([^/]+)\/(file|file-download|suggestions)$/);
  if(doc){const node=await getNode(env,doc[1]);if(doc[2]==='file'&&m==='GET')return json(await fileInfo(env,node,true));if(doc[2]==='file'&&m==='POST')return json(await uploadFile(env,node,await body(req,720000)),201);if(doc[2]==='file-download'&&m==='GET')return json(await downloadFile(env,node));if(doc[2]==='suggestions'&&m==='GET')return json({suggestions:await suggestedMemory(env,node)});}
+ if(p==='/api/galaxy'&&m==='GET')return json(await intelligence.galaxy(env,u.searchParams));
+ if(p==='/api/priorities'&&m==='GET')return json(await intelligence.priorities(env,u.searchParams.get('project_id')));
+ if(p==='/api/daily-digest'&&m==='GET')return json(await digestHistory(env));
+ if(p==='/api/memory-divergences'&&m==='GET')return json(await intelligence.conflicts(env,u.searchParams.get('id')));
+ if(p==='/api/smart-prepare'&&m==='GET')return json(await intelligence.prepare(env,{id:u.searchParams.get('id'),...(u.searchParams.has('q')?{q:u.searchParams.get('q')}:{}) ,...(u.searchParams.has('max_chars')?{max_chars:Number(u.searchParams.get('max_chars'))}:{})}));
  if(p==='/api/missions'&&m==='GET')return json(await missions.board(env,u.searchParams.get('project_id')));
  if(p==='/api/missions'&&m==='POST')return json(await missions.start(env,await body(req)),201);
  if(p==='/api/workflows'&&m==='POST')return json(await missions.createWorkflow(env,await body(req)),201);

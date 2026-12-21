@@ -29,6 +29,7 @@ try{
  for(const line of readFileSync(new URL('../migrations/0007_shared_permissions.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  for(const line of readFileSync(new URL('../migrations/0008_memory_usage.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  for(const line of readFileSync(new URL('../migrations/0009_mission_usage.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ for(const line of readFileSync(new URL('../migrations/0010_daily_digest.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -157,5 +158,11 @@ try{
  const forbidden=await (await rpc('tools/call',{name:'start_mission',arguments:{project_id:mp.id,request_id:'no',title:'No',objective:'No',kind:'research'}},missionRead.access_token)).json();assert.ok(forbidden.error);
  assert.ok(!(await (await rpc('tools/list',{},reader.tokens.access_token)).json()).result.tools.some(t=>t.name==='start_mission'));
  console.log('PASS mission MCP OAuth owner/read permissions, guest isolation and D1 category aggregate');
+ const smart=await missionCall('smart_prepare_mission',{id:createdMission.node.id,max_chars:2500},missionRead.access_token);assert.ok(JSON.stringify(smart).length<=2500);assert.equal(smart.mission_id,createdMission.node.id);
+ const digest=await missionCall('daily_digest',{},missionRead.access_token);assert.equal(digest.rows.length,1);
+ assert.equal((await req('/api/galaxy')).status,401);
+ const galaxy=await (await req('/api/galaxy',{headers:{Authorization:'Bearer '+OWNER}})).json();assert.ok(galaxy.rows.some(n=>n.id===mp.id));assert.ok(galaxy.rows.every(n=>!('content' in n)));
+ assert.ok(!(await (await rpc('tools/list',{},reader.tokens.access_token)).json()).result.tools.some(t=>t.name==='smart_prepare_mission'));
+ console.log('PASS V0.13 real D1 graph projection, daily Cron digest, smart mission OAuth and guest isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}

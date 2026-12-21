@@ -1,3 +1,4 @@
+import {collectGalaxy,mountGalaxy} from './galaxy.mjs';
 import {collectBackup,encryptBackup,decryptBackup,verifyBackup,MAX_BACKUP} from './backup.mjs';
 import {parisLocal,parisCandidates,localToIso,monthGrid,monthBounds,coversDay,statuses,projectFolders,statusFolder,countRows,markdownBlocks,inlineTokens} from './ui-logic.mjs';
 const $=id=>document.getElementById(id);
@@ -12,7 +13,7 @@ async function api(path,method='GET',data,signal){const r=await fetch('/api/'+pa
 function appendOptions(select,entries){select.replaceChildren();for(const [v,label] of entries){const o=make('option',label);o.value=v;select.append(o)}}
 const displayDate=iso=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(iso));
 function nav(){const n=$('nav');n.replaceChildren();const added=new Set();function add(name,id,sub=false){const b=button(name,()=>go(id),'');b.className=(view===id?'active ':'')+(sub?'sub':'');n.append(b);added.add(id);}
-add('⌂  Accueil','home');add('✓  Tâches','tasks');add('◉  Missions','missions');add('★  Favoris','favorites');add('◷  Calendrier','calendar');add('▣  Corbeille','trash');function descend(parent,depth=0){for(const f of folders.filter(f=>f.parent_id===parent&&!added.has(f.id))){add((depth?'↳  ':'▰  ')+f.name,f.id,depth>0);descend(f.id,depth+1)}}const order=['projects','knowledge','skills','appointments','documents','goals','decisions','reports','history','relations','settings'];for(const k of order){const f=folders.find(f=>f.id===k);if(f){add('▰  '+f.name,k);descend(k,1)}}descend(null);const mobile=$('mobile-nav');mobile.replaceChildren();for(const [symbol,label,id] of [['⌂','Accueil','home'],['◈','Projets','projects'],['✳︎','Savoir','knowledge'],['◷','Agenda','calendar']]){const b=button('',()=>go(id),view===id||view.startsWith(id+'-')||(id==='projects'&&view.startsWith('project:'))?'active':'');b.append(make('span',symbol),make('small',label));mobile.append(b)} }
+add('⌂  Accueil','home');add('✓  Tâches','tasks');add('◉  Missions','missions');add('✦  Galaxie','galaxy');add('◎  Intelligence','intelligence');add('★  Favoris','favorites');add('◷  Calendrier','calendar');add('▣  Corbeille','trash');function descend(parent,depth=0){for(const f of folders.filter(f=>f.parent_id===parent&&!added.has(f.id))){add((depth?'↳  ':'▰  ')+f.name,f.id,depth>0);descend(f.id,depth+1)}}const order=['projects','knowledge','skills','appointments','documents','goals','decisions','reports','history','relations','settings'];for(const k of order){const f=folders.find(f=>f.id===k);if(f){add('▰  '+f.name,k);descend(k,1)}}descend(null);const mobile=$('mobile-nav');mobile.replaceChildren();for(const [symbol,label,id] of [['⌂','Accueil','home'],['◈','Projets','projects'],['✦','Galaxie','galaxy'],['◷','Agenda','calendar']]){const b=button('',()=>go(id),view===id||view.startsWith(id+'-')||(id==='projects'&&view.startsWith('project:'))?'active':'');b.append(make('span',symbol),make('small',label));mobile.append(b)} }
 async function refreshFolders(){folders=await api('folders');nav();}
 function writable(){return scope==='write'}
 async function go(id){view=id;searching=false;projectType='task';taskState='';$('tag-filter').value='';$('state-filter').value='';$('search').value='';$('type-filter').value='';$('sidebar').classList.remove('open');page=0;items=[];nav();await load();}
@@ -38,7 +39,7 @@ function calendarRender(){
  $('items').replaceChildren();const visible=selectedDay?items.filter(n=>coversDay(n,selectedDay)):items;for(const n of visible)$('items').append(itemCard(n));if(!visible.length)$('items').append(make('div','Aucun rendez-vous dans les résultats chargés.','empty-state'));
 }
 function switchMonth(delta){calendarDate=new Date(Date.UTC(calendarDate.getUTCFullYear(),calendarDate.getUTCMonth()+delta,1));selectedDay=null;page=0;void load();}
-let viewRequest=null;
+let viewRequest=null,galaxyCleanup=null;
 async function renderUsage(request,run){
  const root=panel('Consommation MCP','Estimation des tokens échangés avec Second Brain OS, pas des tokens internes de ChatGPT.');
  try{const data=await request('usage');requestCurrent(run);
@@ -52,7 +53,7 @@ async function renderMissionBoard(request,run){
  const data=await request('missions');requestCurrent(run);
  const root=panel('Suivi des missions',data.notice),metrics=make('div',undefined,'stats');
  for(const [k,v] of Object.entries(statuses)){const m=make('div',undefined,'metric');m.append(make('small',v),make('b',String(data.counts.find(x=>x.status===k)?.total||0)));metrics.append(m)}root.append(metrics);
- for(const n of data.missions){const line=make('div',undefined,'panel');line.append(relatedButton(n.id,n.title),make('p',n.project_title+' · '+missionKinds[n.mission_kind]+' · '+statuses[n.status]+' · '+n.reports+' rapport(s)'));root.append(line);}
+ for(const n of data.missions){const line=make('div',undefined,'panel');line.append(relatedButton(n.id,n.title),make('p',n.project_title+' · '+missionKinds[n.mission_kind]+' · '+statuses[n.status]+' · '+n.reports+' rapport(s)'));const preview=make('div');const prepare=button('Préparer le contexte',async()=>{prepare.disabled=true;try{const c=await api('smart-prepare?id='+encodeURIComponent(n.id)+'&max_chars=8000');if(run!==sequence)return;preview.replaceChildren(make('p','Sélection : '+c.query),make('p',c.notice));if(c.workflow)preview.append(make('p',c.workflow.changed?'Workflow modifié : relire avant utilisation.':'Workflow associé'),relatedButton(c.workflow.id,'Consulter le workflow'));for(const [type,rows] of Object.entries(c.context?.groups||{}))if(rows.length){preview.append(make('h3',types[type]||type));for(const row of rows)preview.append(relatedButton(row.id,row.title));}preview.append(make('p','Contexte borné à '+c.max_chars+' caractères.'));}catch(e){if(run===sequence)preview.replaceChildren(make('p',e.message));}finally{prepare.disabled=false}});line.append(prepare,preview);root.append(line);}
  if(!data.missions.length)root.append(make('p','Aucune mission enregistrée.'));
  const workflows=panel('Workflows','Méthodes enregistrées, à appliquer par un assistant disposant des outils nécessaires.');
  for(const w of data.workflows)workflows.append(relatedButton(w.id,w.title+' · '+(w.version||'Sans version')));
@@ -70,17 +71,34 @@ async function renderMissionBoard(request,run){
  }
  if(isOwner){const stats=panel('MCP par catégorie de mission','Estimations des appels explicitement associés à une mission, depuis V0.12.');try{const u=await request('mission-usage');requestCurrent(run);for(const [k,l] of [['day','Aujourd’hui'],['week','Cette semaine'],['month','Ce mois'],['all_time','Depuis V0.12']]){const rows=u.totals[k];stats.append(make('h3',l));if(!rows.length)stats.append(make('p','Aucun appel enregistré.'));for(const r of rows)stats.append(make('p',missionKinds[r.kind]+' : ≈ '+(r.input_estimate+r.output_estimate).toLocaleString('fr-FR')+' tokens · '+r.calls+' appels'));}}catch(e){if(run===sequence)stats.append(make('p',e.message));}}
 }
+async function renderIntelligence(request,run){
+ const priorities=await request('priorities');requestCurrent(run);const p=panel('Priorités et objectifs',priorities.notice);
+ const labels={overdue:'En retard',soon:'Dans les 7 jours',later:'Ultérieurement',no_date:'Sans échéance'};
+ for(const n of priorities.items){p.append(relatedButton(n.id,n.title),make('p',types[n.type]+' · '+labels[n.urgency]+(n.deadline?' · '+n.deadline:'')+' · Importance '+n.importance+'/5'));}
+ if(!priorities.items.length)p.append(make('p','Aucun élément ouvert.'));
+ const data=await request('daily-digest');requestCurrent(run);const d=panel('Bilan quotidien automatique',data.notice);
+ if(!data.rows.length)d.append(make('p','Aucun bilan enregistré. Le premier Cron réussi du jour le calculera.'));
+ for(const r of data.rows.slice(0,7)){d.append(make('h3',r.day),make('p',r.projects_open+' projets ouverts · '+r.tasks_open+' tâches ouvertes · '+r.tasks_done+' terminées · '+r.goals_open+' objectifs ouverts · '+r.overdue+' échéances dépassées · '+r.reports_total+' rapports enregistrés'));}
+}
 async function load(append=false){
- viewRequest?.abort();viewRequest=new AbortController();
+ galaxyCleanup?.();galaxyCleanup=null;viewRequest?.abort();viewRequest=new AbortController();
  const signal=viewRequest.signal,request=path=>api(path,'GET',undefined,signal);
  const run=++sequence,browse=view,term=searching,projectId=browse.startsWith('project:')?browse.slice(8):null;busy=true;
  try{
  status('Chargement…');if(!append){$('dashboard').replaceChildren();$('items').replaceChildren();setTools();page=0;items=[];}
  $('more').hidden=true;const f=folders.find(f=>f.id===browse);
- const name=term?'Recherche':({home:'Accueil',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille',missions:'Missions'}[browse]||f?.name||'Projet');
+ const name=term?'Recherche':({home:'Accueil',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille',missions:'Missions',galaxy:'Galaxie',intelligence:'Intelligence'}[browse]||f?.name||'Projet');
  setPage(name, f?.parent_id?folders.find(x=>x.id===f.parent_id)?.name||'BIBLIOTHÈQUE':'ESPACE PERSONNEL');
- $('node-new').hidden=!writable()||['history','relations','settings','trash','missions'].includes(browse)&&!term;
+ $('node-new').hidden=!writable()||['history','relations','settings','trash','missions','galaxy','intelligence'].includes(browse)&&!term;
  
+ if(browse==='galaxy'&&!term){
+  const root=make('div',undefined,'galaxy-panel');$('dashboard').append(root);
+  root.append(make('p','Chargement des fiches et relations réelles…'),button('Actualiser',()=>load()));
+  const data=await collectGalaxy(request);requestCurrent(run);
+  root.replaceChildren(make('h2','Galaxie de la mémoire'),make('p','Glisse pour tourner dans l’espace, pince pour zoomer, touche une étoile pour explorer. Les liens en pointillés sont des suggestions.'),button('Actualiser',()=>load()));
+  galaxyCleanup=mountGalaxy(root,data,async id=>{try{if(!confirmDiscard())return;const node=await api('nodes/'+id);requestCurrent(run);await openEditor(node)}catch(e){if(run===sequence)status(e.message);}});return status('');
+ }
+ if(browse==='intelligence'&&!term){await renderIntelligence(request,run);return status('');}
  if(browse==='missions'&&!term){await renderMissionBoard(request,run);return status('');}
  if(browse==='settings'&&!term){
   const a=await request('automations');requestCurrent(run);
@@ -96,7 +114,7 @@ async function load(append=false){
  if(browse==='home'&&!term&&!append){
   const data=await request('overview');requestCurrent(run);
   const metrics=make('div',undefined,'stats');for(const [label,val,id] of [['Projets',countRows(data.counts,'project'),'projects'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks'],['Connaissances',countRows(data.counts,'knowledge'),'knowledge']]){const card=button('',()=>go(id),'metric');card.append(make('small',label),make('b',String(val)));metrics.append(card)}$('dashboard').append(metrics);
-  const actions=make('div',undefined,'quick-actions');actions.append(quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'));$('dashboard').append(actions);
+  const actions=make('div',undefined,'quick-actions');actions.append(quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'),quick('✦  Galaxie','galaxy'),quick('◎  Intelligence','intelligence'));$('dashboard').append(actions);
   if(isOwner){await renderUsage(request,run);requestCurrent(run);}
   const projects=section('Projets récents');const tiles=make('div',undefined,'project-grid');for(const p of data.projects)tiles.append(projectCard(p));if(!data.projects.length)tiles.append(make('p','Aucun projet enregistré.'));projects.append(tiles);
   const agenda=section('Prochains rendez-vous');for(const a of data.upcoming)agenda.append(itemCard(a));if(!data.upcoming.length)agenda.append(make('p','Aucun rendez-vous à venir.'));
@@ -129,6 +147,7 @@ const fieldSpec={
  skill:[['objective','Objectif'],['instructions','Instructions','textarea'],['conditions','Conditions d’utilisation','textarea'],['tools','Outils','array'],['permissions','Permissions','array'],['examples','Exemples','array'],['version','Version'],['validation','Critères de validation','textarea']],
  appointment:[['location','Lieu'],['participants','Participants','array'],['documents','Documents associés','array'],['preparation','À préparer','array'],['minutes','Compte rendu','textarea']],
  task:[['deadline','Échéance','date']],
+ goal:[['deadline','Échéance','date']],
  report:[['mission','Mission'],['work_done','Travail réalisé','textarea'],['results','Résultats','textarea'],['remaining','Actions restantes','array'],['next_steps','Prochaines étapes','array']]
 };
 let originalTimes={},structured=new Map();
