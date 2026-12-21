@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import worker from '../src/worker.mjs';
+// Minimal DOM harness exercising the actual module with actual in-memory worker.
+// Not a rendering engine or Safari compatibility test.
+class E{
+ constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.handlers={};this.style={};this.value='';this.textContent='';this.hidden=false;this.disabled=false;this.open=false;this.attrs={};this._classes=new Set();this.classList={toggle:(s,v)=>{const a=v??!this._classes.has(s);a?this._classes.add(s):this._classes.delete(s);return a},remove:s=>this._classes.delete(s)};}
+ append(...nodes){this.children.push(...nodes)} replaceChildren(...nodes){this.children=nodes}
+ addEventListener(name,fn){this.handlers[name]=fn} setAttribute(k,v){this.attrs[k]=v} showModal(){this.open=true} close(){this.open=false}
+ querySelectorAll(){return []} focus(){} closest(){return null}
+ async fire(name){return (this.handlers[name]||this['on'+name])?.({preventDefault(){},target:this,key:''});}
+}
+function find(root,text){if(root.textContent===text)return root;for(const c of root.children||[]){const e=find(c,text);if(e)return e}}
+function contains(root,text){if(root.textContent?.includes(text))return true;return root.children?.some(c=>contains(c,text))}
+async function until(fn){for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,5));}throw Error('UI did not update')}
+test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aperçu et calendrier via Worker local',async()=>{
+ const sql=new DatabaseSync(':memory:');for(const name of ['0001_init.sql','0003_automations.sql'])sql.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
+ const env={OWNER_TOKEN:'x'.repeat(48),DB:{prepare(q){return{bind(...p){const s=sql.prepare(q);return{async all(){return {results:s.all(...p)}},async first(){return s.get(...p)||null},async run(){return {meta:{changes:Number(s.run(...p).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};
+ const actualFetch=async(path,opt={})=>worker.fetch(new Request('https://local.test'+path,{...opt,headers:{Authorization:'Bearer '+env.OWNER_TOKEN,...opt.headers}}),env);
+ async function create(n){const r=await actualFetch('/api/nodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(n)});assert.equal(r.status,201);return r.json();}
+ const p=await create({type:'project',title:'Fixture projet'});
+ const task=await create({type:'task',title:'Fixture tâche',project_id:p.id,status:'planned'});
+ const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');const ids=Object.fromEntries([...html.matchAll(/<([a-z]+)[^>]*\bid="([^"]+)"/g)].map(m=>[m[2],new E(m[1])]));
+ const originals={document:globalThis.document,fetch:globalThis.fetch,confirm:globalThis.confirm};
+ globalThis.document={getElementById:id=>ids[id],createElement:t=>new E(t),createTextNode:text=>Object.assign(new E('#text'),{textContent:text})};
+ globalThis.fetch=actualFetch;globalThis.confirm=()=>true;
+ try{
+ await import('../public/app.mjs');
+ ids.token.value=env.OWNER_TOKEN;await ids['login-form'].fire('submit');
+ assert.equal(ids.app.hidden,false);assert.equal(ids['page-title'].textContent,'Accueil');assert.ok(contains(ids.dashboard,'Fixture projet'));
+ const card=ids.dashboard.children.flatMap(x=>x.children).flatMap(x=>x.children).find(e=>e.tagName==='BUTTON'&&contains(e,'Fixture projet'));
+ assert.ok(card);await card.fire('click');await until(()=>contains(ids.items,'Fixture tâche'));
+ assert.equal(ids['page-title'].textContent,'Fixture projet');assert.ok(contains(ids.dashboard,'0 %'));
+ const check=ids.items.children[0].children[0];await check.fire('click');await until(()=>contains(ids.dashboard,'100 %'));
+ const t=await (await actualFetch('/api/nodes/'+task.id)).json();assert.equal(t.status,'done');
+ await ids['node-new'].fire('click');await until(()=>!ids.save.disabled);
+ assert.equal(ids.type.value,'task');assert.equal(ids.project.value,p.id);ids.title.value='Fixture nouvelle tâche';ids.content.value='**texte** <script>';await ids['preview-toggle'].fire('click');
+ assert.ok(contains(ids['markdown-preview'],'<script>'));assert.ok(contains(ids['markdown-preview'],'texte'));
+ await ids.editor.fire('submit');await until(()=>contains(ids.items,'Fixture nouvelle tâche'));assert.ok(contains(ids.dashboard,'50 %'));
+ const cal=find(ids.nav,'◷  Calendrier');assert.ok(cal);await cal.fire('click');assert.ok(contains(ids['view-tools'],'Rendez-vous du mois'));assert.equal(ids['page-title'].textContent,'Calendrier');
+ }finally{Object.assign(globalThis,originals);sql.close();}
+});

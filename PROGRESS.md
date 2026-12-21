@@ -86,3 +86,14 @@ Le propriétaire a déployé puis actualisé le plugin ; mission_context et dupl
 - Webhook GitHub opt-in pour un futur dépôt numérique autorisé, signature HMAC, déduplication et projet permanent. Désactivé sans les deux paramètres runtime ; aucun nouveau dépôt ni ancien projet connecté/importé.
 - Time Travel D1 Free documenté (7 jours, automatique). Copie indépendante périodique et restauration non réalisées ; pas d'activation R2, API payante, Vectorize.
 - 12 tests applicatifs réussis ; dry-run Wrangler et test OAuth/Miniflare avec exécution du scheduled handler et journal réel D1 local réussis. Aucune fixture en production. En attente de fusion/déploiement et d'observation du premier Cron réel ; test iPhone et webhook réel nécessaires.
+
+## 2026-12-21 — V0.4 Cron confirmé
+Capture iPhone de Paramètres > Automatisations : premier lot le 21 décembre 2026 à 01 h 07 (Europe/Paris), 20 éléments analysés, 0 signalé, 0 lien rétabli. Rapport et tâche actualisés en D1, progression relue : 9/15 (60 %). L'outil MCP automation_status n'était pas exposé dans la conversation ; webhook réel et restauration indépendante restent non testés.
+
+## 2026-12-21 — V0.5 Interface et connaissances
+- Nouvelle navigation mobile (accueil, projets, savoir, agenda), tableau d'accueil alimenté par des agrégats réels, fiches projets avec compte des tâches et filtres, actions de clôture/réouverture versionnées. Dossiers parents parcourus récursivement et sous-dossiers accessibles ; recherche par texte, type, tag et statut.
+- Calendrier mensuel avec chevauchements, dates locales Europe/Paris, vérification des heures ambiguës lors du changement d'heure ; événements sur plusieurs jours. Pagination des rendez-vous chargés (100 par page).
+- Formulaires structurés selon type, édition de connaissances (source, catégorie, fiabilité), éditeur Markdown avec aperçu limité et barre de mise en forme, sans HTML actif ni images distantes. JSON avancé conservé, relations navigables, sélection par titre et justification.
+- Nouvelle identité noire/orange, surfaces translucides, navigation au pouce, aucune ressource externe ajoutée.
+- API REST GET /api/overview et /api/project-summary?id ; /api/nodes supporte folder_tree et période from/to pour rendez-vous. Aucune migration D1, aucun nouveau secret ni compte, aucune fonctionnalité payante.
+- Tests locaux : 19/19 Node (dont harnais DOM minimal connecté au Worker réel local, dates, rendu lexical Markdown, progression, calendrier) ; dry-run Wrangler et OAuth/Miniflare réussis. Pas de rendu navigateur réel (Chromium absent dans l'environnement), test sur iPhone et production restant ; aucune fixture en production. Pas de changement des intégrations MCP ni des Cron.
