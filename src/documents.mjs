@@ -45,7 +45,7 @@ export function searchTerms(q){
 }
 export function ftsQuery(q,any=false){return searchTerms(q).join(any?' OR ':' AND ');}
 export async function suggestedMemory(env,node){
- const query=ftsQuery(node.title,true);
+ const query=ftsQuery([node.title,...(Array.isArray(node.tags)?node.tags:[])].join(' '),true);
  if(!query)return [];
  return all(env,`SELECT n.id,n.title,n.type,substr(n.content,1,240) AS excerpt FROM memory_index JOIN nodes n ON n.rowid=memory_index.rowid
  WHERE memory_index MATCH ? AND n.id<>? AND n.deleted_at IS NULL AND n.status<>'archived'
