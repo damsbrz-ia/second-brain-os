@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {coordinates,projectPoint,visibleGraph,collectGalaxy} from '../public/galaxy.mjs';
+test('Galaxie : coordonnées stables, profondeur et caméra 3D/2D',()=>{
+ const n={id:'a',type:'project'},c=coordinates(n);assert.deepEqual(c,coordinates(n));assert.notDeepEqual(c,coordinates({id:'b'}));assert.ok(Object.values(c).every(Number.isFinite));
+ const cam={yaw:.22,pitch:1,zoom:1,flat:false},a=projectPoint(c,cam,400,600),b=projectPoint(c,{...cam,yaw:1.6},400,600);assert.notDeepEqual(a,b);assert.ok(a.depth>0);assert.equal(projectPoint(c,{...cam,flat:true},400,600).depth,3);
+});
+test('Galaxie : filtres, suggestions distinctes, aucun lien inventé',()=>{
+ const data={nodes:[{id:'a',title:'Alpha',type:'project'},{id:'b',title:'Beta',type:'knowledge'}],edges:[{id:'1',source_id:'a',target_id:'b',status:'confirmed'},{id:'2',source_id:'a',target_id:'b',status:'suggested'},{id:'3',source_id:'a',target_id:'b',status:'rejected'},{id:'4',source_id:'a',target_id:'missing',status:'confirmed'}]};
+ assert.equal(visibleGraph(data).edges.length,1);assert.equal(visibleGraph(data,{suggestions:true}).edges.length,2);assert.equal(visibleGraph(data,{type:'project'}).nodes.length,1);assert.equal(visibleGraph(data,{query:'Beta'}).edges.length,0);
+});
+test('Galaxie : pagination jusqu’à 3000 fiches, bornes et vérification de révision',async()=>{
+ const nodes=Array.from({length:3001},(_,i)=>({id:String(i).padStart(4,'0'),type:'note',title:'Fixture '+i})),edges=[{id:'e',source_id:'0000',target_id:'3000',status:'confirmed'}];let calls=0;
+ const request=async path=>{calls++;const u=new URL('https://fixture/'+path).searchParams,kind=u.get('kind'),list=(kind==='nodes'?nodes:edges).filter(n=>n.id>u.get('after')),size=Number(u.get('limit'));return {kind,revision:'r',rows:list.slice(0,size),next:list.length>size?list[size-1].id:null};};
+ const data=await collectGalaxy(request);assert.equal(data.nodes.length,3000);assert.equal(data.edges.length,0);assert.equal(data.partial,true);assert.equal(calls,11);
+ await assert.rejects(collectGalaxy(async path=>{const p=await request(path);return {...p,revision:path.includes('revision=')?'changed':'r'};}),/incohérente/);
+});
+test('Galaxie : harnais Canvas, dessin, boutons et ouverture de fiche',async()=>{
+ const {mountGalaxy}=await import('../public/galaxy.mjs');
+ let frames=new Map(),seq=0,strokes=0,draws=0,cleared=0,opened='';
+ const gradient={addColorStop(){}};
+ const ctx={setTransform(){},clearRect(){cleared++},createRadialGradient(){return gradient},fillRect(){},beginPath(){},setLineDash(){},moveTo(){},lineTo(){},stroke(){strokes++},drawImage(){draws++},arc(){},fillText(){}};
+ const win={devicePixelRatio:2,requestAnimationFrame(fn){const id=++seq;frames.set(id,fn);return id},cancelAnimationFrame(id){frames.delete(id)},addEventListener(){},removeEventListener(){}};
+ class E{constructor(tag){this.tagName=tag;this.children=[];this.style={};this.handlers={};this.value='';this.textContent='';this.ownerDocument=doc;}append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs}setAttribute(){}addEventListener(k,f){this.handlers[k]=f}getContext(){return ctx}getBoundingClientRect(){return {width:430,height:600,left:0,top:0}}}
+ const doc={defaultView:win,createElement:t=>new E(t)},root=new E('div');
+ const nodes=[{id:'a',title:'Alpha',type:'project',importance:3},{id:'b',title:'Beta',type:'knowledge',importance:4}];
+ const cleanup=mountGalaxy(root,{nodes,edges:[{id:'x',source_id:'a',target_id:'b',status:'confirmed',type:'test'}],partial:false},id=>opened=id);
+ function find(r,t){if(r.textContent===t)return r;return r.children.map(c=>find(c,t)).find(Boolean);}
+ function tick(){const pending=[...frames.values()];frames.clear();for(const f of pending)f();}
+ tick();assert.equal(draws,2);assert.ok(strokes>0);assert.ok(cleared>0);
+ find(root,'Vue 2D').handlers.click();tick();assert.ok(find(root,'Vue 3D'));
+ find(root,'Alpha · Projets').handlers.click();tick();find(root,'Ouvrir la fiche').handlers.click();assert.equal(opened,'a');
+ cleanup();assert.equal(frames.size,0);
+});
