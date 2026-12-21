@@ -15,3 +15,5 @@
 .share-list-row{padding:14px 0;border-color:var(--line)}
 .share-shell #share-secret{border-color:var(--orange)}
 @media(max-width:400px){.share-head a{margin-inline-start:0;width:100%}}
+/* Same graphite material and type hierarchy in the collaboration space. */
+.share-shell{width:min(100%,900px)}.share-head{border-color:var(--line);padding-bottom:20px}.share-shell .panel{border-radius:24px}.share-list-row{gap:12px}.share-list-item{background:var(--surface)}.share-shell .share-actions{gap:8px}

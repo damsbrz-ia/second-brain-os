@@ -63,3 +63,9 @@ test('V0.15 : évolution de galaxie, fuseau Paris et liens actuels entre fiches 
  assert.equal(visibleGraph(data,{until:'2026-12-20'}).nodes[0].id,'a');assert.equal(visibleGraph(data,{until:'2026-12-20'}).edges.length,0);
  assert.equal(visibleGraph(data,{since:'2026-12-21'}).nodes[0].id,'b');assert.equal(visibleGraph(data,{until:'2026-12-21'}).edges.length,1);
 });
+test('Refonte visuelle : inertie bornée, freinage et limites de caméra',async()=>{
+ const {orbitStep}=await import('../public/galaxy.mjs');const cam={yaw:0,pitch:1.55,flat:false};
+ const v={x:.01,y:.01},next=orbitStep(cam,v,16);assert.ok(cam.yaw>0);assert.ok(cam.pitch<=Math.PI/2);assert.ok(next.x<v.x);
+ const yaw=cam.yaw;orbitStep(cam,next,10000);assert.ok(cam.yaw-yaw<.5);
+ const flat={yaw:0,pitch:1,flat:true};orbitStep(flat,v,16);assert.equal(flat.pitch,1);
+});

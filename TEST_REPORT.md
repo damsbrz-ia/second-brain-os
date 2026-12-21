@@ -71,3 +71,10 @@ Isoler un environnement de test, lancer tests CI et migrations, vérifier 401 sa
 
 ## V0.17 — Feuille de route et progression attestée
 54/54 tests Node : non-régression V0.16, idempotence, étapes ordonnées, preuves du même projet, révision, droits de lecture/écriture, refus modification générique d'une version, réouverture, recalcul réel, historique de mouvement et corbeille, limite explicite, clôture de tâche ordinaire et retrait de preuve active ; harnais DOM avec création de version, validation et lecture de l'historique. Wrangler dry-run et OAuth/D1/KV Miniflare : réussite, nouveau suivi réellement testé avec jetons de lecture et écriture et isolement invité. Deux essais OAuth ont échoué sur un jeton propriétaire invalidé par une nouvelle autorisation dans le harnais ; correction de l'ordre des autorisations, scénario complet réussi. Aucun test physique iPhone, mesure de quota distante ni donnée de démonstration en production. Aucun changement de schéma.
+
+## V0.17 — refonte visuelle (22 décembre 2026)
+- `npm test` : 55/55 réussis, dont test supplémentaire de freinage inertiel et bornes caméra, harnais Canvas et WebGL, grille DOM et tests données historiques.
+- `python scripts/test-boot-egl.py` : deux programmes compilés/liés par GLES2, pixels calculés et volume du livre réellement dessiné ; image locale inspectée.
+- `python scripts/test-galaxy-egl.py` : trois programmes compilés/liés, fond rendu et pixels contrôlés ; image locale inspectée. Les données réelles ne sont pas téléchargées pour cette inspection.
+- `npm run test:oauth` : build Wrangler à blanc et scénario Miniflare réel local OAuth/D1/KV réussis, permissions et versions inchangées.
+- Chromium local non exécutable (binaire absent). Aucun test visuel complet de l'interface, aucune mesure FPS ni test tactile Safari physique. À vérifier sur iPhone après fusion. Pas de test ni mutation de production lors de la refonte.

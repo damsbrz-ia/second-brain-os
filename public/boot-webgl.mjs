@@ -12,34 +12,42 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha
 float clouds(vec2 p){return noise(p)*.57+noise(p*2.08)*.27+noise(p*4.31)*.12+noise(p*8.6)*.04;}
 vec3 stars(vec2 p,float scale){vec2 q=p*scale,i=floor(q),f=fract(q)-.5;float h=hash(i),v=exp(-dot(f,f)*75.)*step(.91,h);return v*mix(vec3(.58,.68,.85),vec3(1.,.88,.72),hash(i+9.));}
 void main(){
- vec2 p=(gl_FragCoord.xy-resolution*.5)/min(resolution.x,resolution.y);p.y-=.10;
- float zoom=mix(.85,1.14,smoothstep(0.,1.,time));p/=zoom;
- float r=length(p);float horizon=.142;
- vec2 lens=p*(1.+.014/max(r*r,.013));
- float cloud=clouds(lens*6.+vec2(3.2,1.));
- vec3 col=vec3(.008,.009,.014)+vec3(.095,.105,.15)*pow(cloud,2.4);
- col+=stars(lens,74.)*.55+stars(lens+3.,151.)*.3+stars(lens+7.,38.)*.7;
- // Inclined accretion disk, turbulent differential rotation and Doppler-like bright side.
- float c=cos(.19),s=sin(.19);vec2 q=mat2(c,-s,s,c)*p;
- vec2 disk=vec2(q.x,q.y/.30);float d=length(disk);
+ vec2 screen=(gl_FragCoord.xy-resolution*.5)/min(resolution.x,resolution.y);
+ screen.y-=.10;
+ float zoom=mix(.85,1.14,smoothstep(0.,1.,time));
+ vec2 p=screen/zoom;
+ float r=length(p),horizon=.142;
+ // Lens the background around the shadow. Layered star fields remain decorative.
+ vec2 lens=p*(1.+.017/max(r*r,.017));
+ float dust=clouds(lens*4.+vec2(4.1,2.7));
+ vec3 col=vec3(.004,.006,.011)+vec3(.09,.105,.15)*pow(dust,3.);
+ col+=stars(lens,69.)*.62+stars(lens+3.,139.)*.36+stars(lens+7.,31.)*.82;
+ // Accretion material in a tilted disk; Kepler-like differential rotation.
+ float c=cos(.24),s=sin(.24);vec2 q=mat2(c,-s,s,c)*p;
+ vec2 disk=vec2(q.x,q.y/.265);float d=length(disk);
  float angle=atan(disk.y,disk.x+0.00001);
- float turbulence=clouds(vec2(d*78.,angle*3.-time*5./max(d,.12)));
- float bands=.55+.45*sin(d*490.+turbulence*8.);
- float density=smoothstep(.15,.19,d)*(1.-smoothstep(.25,.49,d));
- float heat=density*(.28+bands*.35+turbulence*.7)*(.68+.32*cos(angle));
- vec3 hot=mix(vec3(.88,.16,.025),vec3(1.,.88,.61),clamp(heat*1.3,0.,1.));
- // Lensed rear arc above and below shadow, plus narrow photon-ring approximation.
- float halo=exp(-abs(r-horizon)*19.)*.12;
- float arcR=length(vec2(q.x,q.y*.86));
- float arc=exp(-abs(arcR-.17)*85.)*(.25+.75*abs(sin(atan(q.y,q.x+0.00001))))*(.5+.5*clouds(q*48.));
- float ring=exp(-abs(r-horizon)*300.);
- col+=vec3(.75,.23,.055)*halo+vec3(1.,.52,.17)*arc*1.15+hot*heat*2.3;
- if(r<horizon)col=vec3(.001);
- // Foreground material crosses the silhouette only on the near side.
- if(q.y<0. && d>.16)col+=hot*heat*1.05;
- col+=ring*vec3(1.,.67,.33)*.95;
- col=1.-exp(-col*1.35);col*=1.-.40*smoothstep(.25,1.1,r);
+ float turn=angle-time*2.7/pow(max(d,.12),.9);
+ float flow=clouds(vec2(d*78.,turn*3.1));
+ float bands=.5+.5*sin(d*360.+flow*12.+sin(turn*4.)*2.);
+ float density=smoothstep(.15,.185,d)*(1.-smoothstep(.255,.49,d));
+ float hotness=exp(-max(0.,d-.17)*5.5);
+ float heat=density*(.16+bands*.35+flow*.67)*(.62+.38*cos(angle-.45));
+ vec3 amber=mix(vec3(.82,.085,.014),vec3(1.,.80,.57),hotness);
+ vec3 hot=mix(amber,vec3(1.,.96,.82),clamp(heat*hotness,0.,1.));
+ // Bent far-side image arches above/below the circular shadow.
+ float arcR=length(vec2(q.x,q.y*(q.y>0.?.81:1.04)));
+ float arc=exp(-abs(arcR-.157)*110.)*(.30+.70*abs(sin(atan(q.y,q.x+.00001))))*(.45+.55*clouds(q*57.));
+ float photon=exp(-abs(r-horizon)*380.);
+ float corona=exp(-abs(r-horizon)*22.)*.14;
+ col+=vec3(.78,.20,.035)*corona+vec3(1.,.43,.12)*arc*1.6+hot*heat*2.8;
+ if(r<horizon)col=vec3(.0006);
+ if(q.y<0. && d>.155)col+=hot*heat*1.25;
+ col+=photon*vec3(1.,.71,.39)*1.5;
+ col=1.-exp(-col*1.48);col*=1.-.48*smoothstep(.3,1.0,r);
+ // Soft reveal and closing exposure, synchronized with the object procession.
+ col*=mix(.45,1.,smoothstep(0.,.12,time))*(1.-.80*smoothstep(.88,1.,time));
  gl_FragColor=vec4(col,1.);
+
 }`;
 export const OBJECT_VERTEX=`
 attribute vec3 position;attribute vec3 normal;attribute vec3 tint;
@@ -52,14 +60,15 @@ vec3 rot(vec3 p){float a=rotation.x,b=rotation.y,c=rotation.z;
 void main(){vec3 v=center+rot(position)*size;float perspective=1./(1.+v.z*.48);
  projected=v.xy*perspective;depth=v.z;
  vec3 n=rot(normal);float diff=max(0.,dot(n,normalize(vec3(-.6,.8,-1.))));
- float rim=pow(1.-abs(n.z),2.);color=tint*(.32+.67*diff)+vec3(.29,.12,.034)*rim;
+ float rim=pow(1.-abs(n.z),2.);float spec=pow(max(0.,dot(n,normalize(vec3(-.2,.35,-1.)))),18.);
+ color=tint*(.28+.70*diff)+vec3(.36,.15,.045)*rim+vec3(.40,.27,.15)*spec;
  gl_Position=vec4((projected+vec2(0.,.10))*2./aspect,clamp(v.z*.35,-.95,.95),1.);}
 `;
 export const OBJECT_FRAGMENT=`precision mediump float;varying vec3 color;varying float depth;varying vec2 projected;uniform float fade;uniform float zoom;
 void main(){if(depth>0. && length(projected)<.142*zoom)discard;gl_FragColor=vec4(color,fade);}`;
 export function trajectory(t,i){
- const p=Math.max(0,Math.min(1,t)),angle=i*2.399963+p*8.4,r=(.62+(i%5)*.11)*(1-p)**1.4;
- return {center:[Math.cos(angle)*r,Math.sin(angle)*r*.58,Math.sin(angle)*r*.95],rotation:[i*.8+p*5,i*.42+p*7,angle*.9],size:(.063+(i%3)*.008)*(1-p)**.55,fade:Math.min(1,p*9,(1-p)*9)};
+ const p=Math.max(0,Math.min(1,t)),angle=i*2.399963+p*4.8+p*p*4.2,r=(.58+(i%5)*.12)*(1-p)**1.42;
+ return {center:[Math.cos(angle)*r,Math.sin(angle)*r*.58,Math.sin(angle)*r*.95],rotation:[i*.8+p*3.2,i*.42+p*5.7,angle*.9],size:(.075+(i%3)*.010)*(1-p)**.62,fade:Math.min(1,p*9,(1-p)*9)};
 }
 const ivory=[.76,.79,.82],metal=[.26,.29,.34],orange=[.87,.35,.08],ink=[.10,.12,.15];
 // Cuboids with independent face normals, real thickness and raised inlay details.
@@ -73,7 +82,7 @@ export function mesh(type){
  }
  if(type===0){ // bound volume, stacked paper and two covers
   box(0,0,0,1.25,1.65,.3,ivory);box(0,0,-.19,1.37,1.76,.08,metal);box(0,0,.19,1.37,1.76,.08,metal);box(-.66,0,0,.15,1.76,.46,orange);
-  for(let i=0;i<5;i++)box(.63,0,-.12+i*.06,.015,1.48,.012,ink);
+  for(let i=0;i<8;i++)box(.63,0,-.14+i*.039,.013,1.48,.006,ink);
   box(.1,.36,-.238,.7,.08,.018,orange);box(.1,.18,-.238,.42,.045,.018,ivory);
  }else if(type===1){ // conversation card with embossed bubbles
   box(0,0,0,1.6,1.08,.16,metal);box(-.13,-.52,0,.26,.23,.16,metal);

@@ -8,7 +8,7 @@ export function startBoot(doc,win){
  try{if(gpu)renderer=createBootRenderer(gpu);}catch{}
  let ctx=null;try{ctx=canvas.getContext('2d');}catch{}if(!renderer&&!ctx)return;
  if(gpu)gpu.hidden=!renderer;canvas.hidden=Boolean(renderer);
- let frame,timer,stopped=false,width,height;
+ let frame,timer,stopped=false,width,height,lastDraw=-Infinity;
  function resize(){const d=Math.min(win.devicePixelRatio||1,1.5);width=win.innerWidth;height=win.innerHeight;canvas.width=Math.ceil(width*d);canvas.height=Math.ceil(height*d);ctx?.setTransform(d,0,0,d,0,0);if(gpu){const factor=Math.min(d,900/Math.max(width,height));gpu.width=Math.max(1,Math.ceil(width*factor));gpu.height=Math.max(1,Math.ceil(height*factor));}}
  const stars=Array.from({length:85},()=>[Math.random(),Math.random(),Math.random()]);
  const shapes=Array.from({length:48},(_,i)=>({angle:i*2.39996,r:.35+Math.random()*.55,delay:Math.random()*.44,type:i%3}));
@@ -22,7 +22,7 @@ export function startBoot(doc,win){
  function key(e){if(e.key==='Escape')finish();}function visibility(){if(doc.hidden)finish();}
  const previous=doc.activeElement,underneath=['login','app'].map(id=>doc.getElementById(id)).filter(Boolean).map(el=>[el,el.inert]);for(const [el] of underneath)el.inert=true;
  resize();root.hidden=false;skip.focus?.();gpu?.addEventListener('webglcontextlost',fallback);win.addEventListener('keydown',key);doc.addEventListener?.('visibilitychange',visibility);skip.addEventListener('click',finish);win.addEventListener('resize',resize);win.addEventListener('pagehide',finish);const start=win.performance.now();
- function draw(now){if(stopped)return;const elapsed=now-start,p=elapsed/BOOT_MS;if(p>=1){finish();return;}if(renderer){try{if(renderer.draw(p)){frame=win.requestAnimationFrame(draw);return;}}catch{}fallback();if(stopped)return;}const x=width/2,y=height*.44,R=Math.min(width,height)*.155;
+ function draw(now){if(stopped)return;const elapsed=now-start,p=elapsed/BOOT_MS;if(p>=1){finish();return;}if(now-lastDraw<30){frame=win.requestAnimationFrame(draw);return;}lastDraw=now;if(renderer){try{if(renderer.draw(p)){frame=win.requestAnimationFrame(draw);return;}}catch{}fallback();if(stopped)return;}const x=width/2,y=height*.44,R=Math.min(width,height)*.155;
  ctx.fillStyle='#070608';ctx.fillRect(0,0,width,height);
  for(const [a,b,c] of stars){ctx.fillStyle='rgba(255,230,205,'+(.12+c*.6)+')';ctx.fillRect(a*width,b*height,1+c,1+c);}
  ctx.save();ctx.translate(x,y);ctx.rotate(-.27);
