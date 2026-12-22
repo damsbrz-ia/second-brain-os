@@ -197,3 +197,8 @@ dialog,.dialog-header,.dialog-actions{background:#17191e}
  /* Don't scale a folder row on finger-down: it doubles as the swipe surface. */
  #sidebar #nav button:not(:disabled):active{transform:none}
 }
+
+
+/* Private local intro: preserve the entire original video frame. */
+#boot-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--bg)}
+#boot-sound{position:absolute;left:max(1rem,env(safe-area-inset-left));bottom:max(1rem,env(safe-area-inset-bottom));min-height:44px;background:#171a22d9;border:1px solid #ffffff35;font-size:.85rem}

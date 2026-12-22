@@ -148,3 +148,14 @@ Refonte indépendante de la V0.18 fonctionnelle, application des skills de desig
 
 ## 22 décembre 2026 — V0.17 : correctif de défilement du menu
 Après fusion de la PR #16, Damien signale que le menu des dossiers ne défile plus sur iPhone. Correctif ciblé : tiroir mobile dimensionné à la hauteur dynamique disponible sous l'en-tête (mesure lors de l'ouverture et du redimensionnement), en-tête du menu fixe, liste interne flex scrollable avec pan vertical natif et marge pour la zone sûre. État aria-expanded synchronisé, fermeture à la navigation et pas de mise à l'échelle des lignes pendant le balayage. 55 tests Node réussis ; harnais UI enrichi pour ouverture, fermeture, mesure et navigation. Pas de rendu Safari local (binaire Chromium absent). Vérifier sur l'appareil après fusion. Aucun changement de données, API, MCP, coût ni version.
+
+
+## 22 décembre 2026 — V0.17 : vidéo d’ouverture locale
+Intégration optionnelle d'un MP4 privé fourni par l'utilisateur via sélection
+locale dans Paramètres. Blob enregistré dans IndexedDB, aucun contenu vidéo
+dans GitHub ou envoyé au serveur. Lecteur inline à ratio préservé, durée
+originale, son désactivé par défaut avec activation volontaire, repli vers
+l'animation actuelle et arrêt accessible. CSP médias locale uniquement.
+60/60 tests Node réussis, dont cinq nouveaux tests de stockage simulé,
+lecture, nettoyage et politique CSP. Test réel Safari/PWA à effectuer.
+Pas de V0.18, dépense, changement de modèle ou publication de vidéo.
