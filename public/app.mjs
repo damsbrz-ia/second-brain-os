@@ -1,4 +1,3 @@
-import {mountPrivateIntroSettings} from './private-intro.mjs';
 import {collectGalaxy,mountGalaxy} from './galaxy.mjs';
 import {collectBackup,encryptBackup,decryptBackup,verifyBackup,MAX_BACKUP} from './backup.mjs';
 import {parisLocal,parisCandidates,localToIso,monthGrid,monthBounds,coversDay,statuses,projectFolders,statusFolder,countRows,markdownBlocks,inlineTokens} from './ui-logic.mjs';
@@ -169,7 +168,6 @@ async function load(append=false){
  if(browse==='intelligence'&&!term){await renderIntelligence(request,run);return status('');}
  if(browse==='missions'&&!term){await renderMissionBoard(request,run);return status('');}
  if(browse==='settings'&&!term){
-  if(isOwner)mountPrivateIntroSettings(panel('Animation d’ouverture','Personnalise l’ouverture sur cet appareil uniquement.'),document,globalThis);
   const a=await request('automations');requestCurrent(run);
   const p=panel('Accès et sauvegarde','Clé conservée en mémoire uniquement. D1 Time Travel : historique automatique et restauration manuelle à un point des 7 derniers jours sur Free (backend production). La copie indépendante doit être téléchargée et conservée séparément.');
   if(isOwner){const security=await request('security-status');requestCurrent(run);renderBackup(p,security);}else p.append(make('p','Seule la clé propriétaire autorise un export complet.'));

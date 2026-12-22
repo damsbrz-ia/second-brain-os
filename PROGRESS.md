@@ -159,3 +159,12 @@ l'animation actuelle et arrêt accessible. CSP médias locale uniquement.
 60/60 tests Node réussis, dont cinq nouveaux tests de stockage simulé,
 lecture, nettoyage et politique CSP. Test réel Safari/PWA à effectuer.
 Pas de V0.18, dépense, changement de modèle ou publication de vidéo.
+
+## 22 décembre 2026 — V0.17 : introduction vidéo officielle
+L'utilisateur choisit l'intro publique avant connexion, sans choix/import de
+fichier. La vidéo recolorée (17,4 s, empreinte Git vérifiée) est proposée en
+asset statique du site ; lecture immédiate inline avec ratio intact et son
+activable, contrôle de passage, repli WebGL/Canvas, mouvement réduit et sortie
+en cas de panne. Retrait du sélecteur local désormais inutile, CSP médias
+resserrée à l'origine. 60/60 tests Node passent ; Safari/PWA réel à vérifier.
+Pas de V0.18, modification de données ou dépense. Voir INTRO_VIDEO_V017.md.
