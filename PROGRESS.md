@@ -168,3 +168,16 @@ activable, contrôle de passage, repli WebGL/Canvas, mouvement réduit et sortie
 en cas de panne. Retrait du sélecteur local désormais inutile, CSP médias
 resserrée à l'origine. 60/60 tests Node passent ; Safari/PWA réel à vérifier.
 Pas de V0.18, modification de données ou dépense. Voir INTRO_VIDEO_V017.md.
+
+## 22 décembre 2026 — V0.17 : optimiseur de contexte MCP
+Mode propriétaire Éco (défaut), Intelligent, Approfondi ; budgets et
+pagination pour les recherches, extraits FTS ciblés (pièces jointes incluses),
+contexte projet/mission, rendez-vous et liens ; lecture conditionnelle par
+révision et accès complet par ID maintenu. Migration additive 0012 pour le
+réglage et les agrégats privés par outil/mode (octets réellement observés,
+économies conditionnelles, estimation de tokens uniquement). Interface
+Paramètres adaptée au mobile. 63/63 tests Node réussis ; exemple synthétique
+de recherche, 78 % de sortie en moins en Éco face à Approfondi avec moins
+de résultats. Aucun ancien projet importé, aucune nouvelle dépense engagée,
+aucune V0.18. Migration, déploiement, OAuth distant et Safari/iPhone réel à
+vérifier après fusion. Voir TOKEN_OPTIMIZER_V017.md.

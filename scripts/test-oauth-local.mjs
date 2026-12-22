@@ -31,6 +31,7 @@ try{
  for(const line of readFileSync(new URL('../migrations/0009_mission_usage.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  for(const line of readFileSync(new URL('../migrations/0010_daily_digest.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  for(const line of readFileSync(new URL('../migrations/0011_memory_evolution.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ for(const line of readFileSync(new URL('../migrations/0012_token_optimizer.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -183,3 +184,4 @@ try{
  console.log('PASS V0.17 OAuth D1 version, preuves, historique, lecture et isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
+

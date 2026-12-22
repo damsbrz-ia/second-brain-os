@@ -93,12 +93,40 @@ async function renderUsage(request,run){
  }root.append(metrics,make('p','Europe/Paris · semaine depuis lundi · depuis '+displayDate(data.started_at)+'. Mesure à partir de la V0.11, sans reprise de l’historique. Invités, échecs et conversations hors MCP exclus. Les compteurs peuvent être incomplets en cas d’erreur de journalisation.'),button('Actualiser les compteurs',()=>load()));
  }catch(e){if(run===sequence)root.append(make('p','Compteurs indisponibles : '+e.message));}
 }
+async function renderTokenOptimizer(request,run){
+ const root=panel('Optimisation des tokens','Définis le budget de mémoire transmis à ChatGPT. Le texte complet reste disponible par identifiant.');
+ try{
+  const data=await request('token-optimizer');requestCurrent(run);
+  const modes=[['eco','Éco','Questions courantes'],['intelligent','Intelligent','Projets et missions'],['deep','Approfondi','Analyse et audit']];
+  const group=make('div',undefined,'token-modes'),feedback=make('p','','muted');feedback.setAttribute('role','status');
+  let active=data.mode,working=false;
+  const controls=modes.map(([mode,label,detail])=>{
+   const b=button('',async()=>{
+    if(working||mode===active)return;working=true;for(const x of controls)x.disabled=true;
+    try{const saved=await api('token-optimizer','PATCH',{mode});if(run!==sequence)return;active=saved.mode;feedback.textContent='Mode enregistré pour les prochaines recherches MCP.';}
+    catch(e){if(run===sequence)feedback.textContent=e.message;}
+    finally{working=false;if(run===sequence)refresh();}
+   },'token-mode secondary');
+   b.append(make('strong',label),make('small',data.profiles[mode].max_chars.toLocaleString('fr-FR')+' caractères'),make('small',detail));b.setAttribute('aria-label',label+' : '+detail);return b;
+  });
+  function refresh(){controls.forEach((b,i)=>{const selected=active===modes[i][0];b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));b.disabled=!data.available||working;});}
+  refresh();group.append(...controls);root.append(group,feedback);
+  if(!data.available)feedback.textContent='Migration 0012 à appliquer pour enregistrer le mode. Éco est utilisé par défaut.';
+  if(!data.tracking_available)return;
+  const totals=data.total,metrics=make('div',undefined,'stats');
+  for(const [label,value] of [['Appels ce mois',totals.calls],['Sortie MCP ≈ tokens',Math.ceil(totals.output_bytes/4)],['Octets évités par révision',totals.conditional_saved_bytes]]){const m=make('div',undefined,'metric');m.append(make('small',label),make('b',value.toLocaleString('fr-FR')));metrics.append(m);}
+  root.append(metrics,make('h3','Outils les plus consommateurs'));
+  if(!data.tools.length)root.append(make('p','Pas encore de mesure depuis l’activation du suivi.'));
+  else {const table=make('div',undefined,'token-tools');for(const t of data.tools.slice(0,8)){const row=make('div',undefined,'token-tool');row.append(make('strong',t.tool),make('small',t.mode+' · '+t.calls+' appel(s)'),make('span',Math.ceil(t.output_bytes/4).toLocaleString('fr-FR')+' ≈ tokens de sortie'));table.append(row);}root.append(table);}
+  root.append(make('p','Comparaison des budgets : Éco transmet au maximum 87,5 % de caractères en moins qu’Approfondi. Les octets réellement évités ci-dessus concernent uniquement les lectures conditionnelles. Pas de mesure des tokens internes de ChatGPT.'));
+ }catch(e){if(run===sequence)root.append(make('p','Optimiseur indisponible : '+e.message));}
+}
 const missionKinds={development:'Développement',research:'Recherche',design:'Design',writing:'Rédaction',organization:'Organisation',other:'Autre'};
 async function renderMissionBoard(request,run){
  const data=await request('missions');requestCurrent(run);
  const root=panel('Suivi des missions',data.notice),metrics=make('div',undefined,'stats');
  for(const [k,v] of Object.entries(statuses)){const m=make('div',undefined,'metric');m.append(make('small',v),make('b',String(data.counts.find(x=>x.status===k)?.total||0)));metrics.append(m)}root.append(metrics);
- for(const n of data.missions){const line=make('div',undefined,'panel');line.append(relatedButton(n.id,n.title),make('p',n.project_title+' · '+missionKinds[n.mission_kind]+' · '+statuses[n.status]+' · '+n.reports+' rapport(s)'));const preview=make('div');const prepare=button('Préparer le contexte',async()=>{prepare.disabled=true;try{const c=await api('smart-prepare?id='+encodeURIComponent(n.id)+'&max_chars=8000');if(run!==sequence)return;preview.replaceChildren(make('p','Sélection : '+c.query),make('p',c.notice));if(c.coverage?.missing_in_selection?.length)preview.append(make('p','Non trouvé dans cette sélection : '+c.coverage.missing_in_selection.map(t=>types[t]).join(', ')+'. À vérifier.'));if(c.workflow)preview.append(make('p',c.workflow.changed?'Workflow modifié : relire avant utilisation.':'Workflow associé'),relatedButton(c.workflow.id,'Consulter le workflow'));for(const [type,rows] of Object.entries(c.context?.groups||{}))if(rows.length){preview.append(make('h3',types[type]||type));for(const row of rows)preview.append(relatedButton(row.id,row.title));}preview.append(make('p','Contexte borné à '+c.max_chars+' caractères.'));}catch(e){if(run===sequence)preview.replaceChildren(make('p',e.message));}finally{prepare.disabled=false}});line.append(prepare,preview);root.append(line);}
+ for(const n of data.missions){const line=make('div',undefined,'panel');line.append(relatedButton(n.id,n.title),make('p',n.project_title+' · '+missionKinds[n.mission_kind]+' · '+statuses[n.status]+' · '+n.reports+' rapport(s)'));const preview=make('div');const prepare=button('Préparer le contexte',async()=>{prepare.disabled=true;try{const c=await api('smart-prepare?id='+encodeURIComponent(n.id));if(run!==sequence)return;preview.replaceChildren(make('p','Sélection : '+c.query),make('p',c.notice));if(c.coverage?.missing_in_selection?.length)preview.append(make('p','Non trouvé dans cette sélection : '+c.coverage.missing_in_selection.map(t=>types[t]).join(', ')+'. À vérifier.'));if(c.workflow)preview.append(make('p',c.workflow.changed?'Workflow modifié : relire avant utilisation.':'Workflow associé'),relatedButton(c.workflow.id,'Consulter le workflow'));for(const [type,rows] of Object.entries(c.context?.groups||{}))if(rows.length){preview.append(make('h3',types[type]||type));for(const row of rows)preview.append(relatedButton(row.id,row.title));}preview.append(make('p','Contexte borné à '+c.max_chars+' caractères.'));}catch(e){if(run===sequence)preview.replaceChildren(make('p',e.message));}finally{prepare.disabled=false}});line.append(prepare,preview);root.append(line);}
  if(!data.missions.length)root.append(make('p','Aucune mission enregistrée.'));
  const workflows=panel('Workflows','Méthodes enregistrées, à appliquer par un assistant disposant des outils nécessaires.');
  for(const w of data.workflows)workflows.append(relatedButton(w.id,w.title+' · '+(w.version||'Sans version')));
@@ -171,7 +199,7 @@ async function load(append=false){
   const a=await request('automations');requestCurrent(run);
   const p=panel('Accès et sauvegarde','Clé conservée en mémoire uniquement. D1 Time Travel : historique automatique et restauration manuelle à un point des 7 derniers jours sur Free (backend production). La copie indépendante doit être téléchargée et conservée séparément.');
   if(isOwner){const security=await request('security-status');requestCurrent(run);renderBackup(p,security);}else p.append(make('p','Seule la clé propriétaire autorise un export complet.'));
-  if(isOwner){await renderUsage(request,run);requestCurrent(run);}
+  if(isOwner){await renderTokenOptimizer(request,run);requestCurrent(run);await renderUsage(request,run);requestCurrent(run);}
   const journal=panel('Automatisations','Maintenance horaire UTC · lots de '+a.batch_limit+' éléments. Les résultats sont partiels.');
   if(!a.runs.length)journal.append(make('p','Aucune exécution enregistrée.'));
   for(const entry of a.runs){journal.append(make('p',displayDate(entry.completed_at)+' · '+entry.scanned+' éléments analysés · '+entry.findings.length+' signalés · '+entry.repaired+' liens rétablis'));for(const f of entry.findings){const flags=[f.stale?'À relire (90 jours)':null,f.past_appointment?'Rendez-vous passé':null,f.duplicate?'Doublon potentiel':null,f.missing_link?'Lien explicite manquant':null,f.stale_suggestion?'Suggestion obsolète':null].filter(Boolean).join(' · ');journal.append(relatedButton(f.id,flags+' — '+types[f.type]));}}return status('');

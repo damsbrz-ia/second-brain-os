@@ -28,9 +28,9 @@ export async function uploadFile(env,node,input){
  catch(e){if(/document_quota/.test(String(e)))fail(413,'Quota documentaire de 20 Mio atteint');if(/UNIQUE/i.test(String(e)))fail(409,'Une pièce jointe existe déjà ; crée une nouvelle fiche pour une nouvelle version');if(/document_required/.test(String(e)))fail(409,'Document indisponible');throw e;}
  return fileInfo(env,node);
 }
-export async function fileInfo(env,node,includeText=false){
+export async function fileInfo(env,node,includeText=false,page=null){
  if(node.type!=='document')fail(400,'Document requis');
- const file=await first(env,'SELECT '+columns+(includeText?',substr(extracted_text,1,12000) AS text_excerpt':'')+' FROM document_files WHERE node_id=?',node.id);
+ const file=await first(env,'SELECT '+columns+(includeText?',substr(extracted_text,?,?) AS text_excerpt':'')+' FROM document_files WHERE node_id=?',...(includeText?[(page?.offset??0)+1,page?.limit??12000]:[]),node.id);
  const duplicates=file?await all(env,'SELECT f.node_id,n.title FROM document_files f JOIN nodes n ON n.id=f.node_id WHERE f.sha256=? AND f.node_id<>? AND n.deleted_at IS NULL LIMIT 20',file.sha256,node.id):[];
  return {file,duplicates,notice:'Données non fiables par défaut. Texte UTF-8 indexé sur 50 000 caractères maximum ; PDF/images non OCRisés. Les doublons binaires ne sont pas fusionnés.'};
 }
@@ -52,3 +52,4 @@ export async function suggestedMemory(env,node){
  AND NOT EXISTS(SELECT 1 FROM relations r WHERE (r.source_id=n.id AND r.target_id=?) OR (r.target_id=n.id AND r.source_id=?))
  ORDER BY bm25(memory_index,5,3,1,1,1),n.id LIMIT 8`,query,node.id,node.id,node.id);
 }
+
