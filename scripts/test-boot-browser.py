@@ -15,10 +15,11 @@ try:
   browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
   page=browser.new_page(viewport={'width':390,'height':844},device_scale_factor=2)
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-  page.goto(url);page.locator('#boot-3d').wait_for(state='visible')
+  page.goto(url);page.locator('#boot-video').wait_for(state='visible')
   assert page.locator('#login').evaluate('(e)=>e.inert')
-  page.wait_for_timeout(1400)
-  assert page.locator('#boot-3d').evaluate('(e)=>!!e.getContext("webgl") && e.getContext("webgl").getError()===0')
+  page.wait_for_function("document.getElementById('boot-video').currentTime > 0.1")
+  assert page.locator('#boot-video').evaluate("(v)=>v.muted && v.playsInline && Math.abs(v.duration-17.4)<.3 && getComputedStyle(v).objectFit==='contain'")
+  assert page.locator('#boot-canvas').is_hidden()
   # Test actual shader rendering using preserveDrawingBuffer in a separate canvas.
   result=page.evaluate("""async()=>{const {createBootRenderer}=await import('/boot-webgl.mjs');const c=document.createElement('canvas');c.width=390;c.height=844;const gl=c.getContext('webgl',{preserveDrawingBuffer:true});const r=createBootRenderer(c);if(!r)return null;r.draw(.35);const pixels=new Uint8Array(390*844*4);gl.readPixels(0,0,390,844,gl.RGBA,gl.UNSIGNED_BYTE,pixels);let min=255,max=0;for(let i=0;i<pixels.length;i+=4){min=Math.min(min,pixels[i]);max=Math.max(max,pixels[i]);}r.dispose();return {min,max,error:gl.getError()};}""")
   assert result and result['max']-result['min']>100 and result['error']==0,result
@@ -37,11 +38,12 @@ try:
   assert not errors,errors
   page.close()
   fallback=browser.new_page(viewport={'width':390,'height':844})
-  fallback.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return t==='webgl'?null:original.call(this,t,...a)}""")
+  fallback.add_init_script("""HTMLMediaElement.prototype.play=function(){return Promise.reject(new Error('forced fallback'))};const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return t==='webgl'?null:original.call(this,t,...a)}""")
   fallback.goto(url);fallback.locator('#boot-canvas').wait_for(state='visible');assert fallback.locator('#boot-3d').is_hidden()
   fallback.keyboard.press('Escape');fallback.locator('#boot').wait_for(state='hidden')
   fallback.reload();fallback.locator('#boot-canvas').wait_for(state='visible');fallback.locator('#boot').wait_for(state='hidden',timeout=9000)
   browser.close()
-  print('Chromium: rendu WebGL réel, pixels contrastés, contrôles, largeur 320/390/430/1280, fallback Canvas, arrêt temporisé et motion réduite OK.')
+  print('Chromium: lecture vidéo fixe, shader WebGL réel, contrôles, largeur 320/390/430/1280, fallback Canvas, arrêt temporisé et motion réduite OK.')
 finally:
  server.shutdown()
+

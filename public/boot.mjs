@@ -1,5 +1,5 @@
 import {createBootRenderer} from './boot-webgl.mjs';
-import {startPreferredBoot} from './private-intro.mjs';
+import {startVideoIntro} from './intro-video.mjs';
 export const BOOT_MS=6500;
 export function orbit(t,angle,radius){const p=Math.min(1,Math.max(0,t)),r=radius*(1-p)**1.35;return {x:Math.cos(angle+p*8)*r,y:Math.sin(angle+p*8)*r*.58,scale:Math.max(0,1-p)};}
 export function startBoot(doc,win){
@@ -36,5 +36,5 @@ export function startBoot(doc,win){
  timer=win.setTimeout(finish,BOOT_MS+150);frame=win.requestAnimationFrame(draw);
  return finish;
 }
-if(typeof document!=='undefined'&&typeof window!=='undefined')void startPreferredBoot(document,window,()=>startBoot(document,window));
+if(typeof document!=='undefined'&&typeof window!=='undefined')startVideoIntro(document,window,()=>startBoot(document,window));
 

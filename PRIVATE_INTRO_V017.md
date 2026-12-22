@@ -1,5 +1,7 @@
 # V0.17 — ouverture vidéo privée sur un appareil
 
+> Historique PR #18 : remplacée par l’introduction fixe, voir INTRO_VIDEO_V017.md.
+
 L'animation d'ouverture existante est conservée comme solution de secours.
 La vidéo choisie n'est jamais chargée sur GitHub, Cloudflare, le coffre D1,
 MCP ou un autre service. Le fichier est conservé comme Blob dans IndexedDB,

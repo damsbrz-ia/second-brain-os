@@ -180,7 +180,7 @@ export async function mcp(req,env,s,tools=toolset){
  }
  return error(-32601,'Method not found');
 }
-async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if(!p.startsWith('/api/')&&p!=='/mcp'){const resp=await env.ASSETS.fetch(req);const h=new Headers(resp.headers);h.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','no-referrer');return new Response(resp.body,{status:resp.status,headers:h});}
+async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if(!p.startsWith('/api/')&&p!=='/mcp'){const resp=await env.ASSETS.fetch(req);const h=new Headers(resp.headers);h.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','no-referrer');return new Response(resp.body,{status:resp.status,headers:h});}
  const origin=req.headers.get('Origin');if(origin&&origin!==u.origin)fail(403,'Origine non autorisée');
  if(p.startsWith('/api/shared/')){const k=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];const actor=owner(req,env)?shareOwner:await collaboratorKey(env,k);return shareRoute(req,env,actor,u,body,json);}
  const s=scope(req,env);if(p==='/mcp')return mcp(req,env,s);if(m!=='GET')write(s);
