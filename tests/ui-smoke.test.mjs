@@ -16,7 +16,7 @@ function find(root,text){if(root.textContent===text)return root;for(const c of r
 function contains(root,text){if(root.textContent?.includes(text))return true;return root.children?.some(c=>contains(c,text))}
 async function until(fn){for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,5));}throw Error('UI did not update')}
 test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aperçu et calendrier via Worker local',async()=>{
- const sql=new DatabaseSync(':memory:');for(const name of ['0001_init.sql','0003_automations.sql','0004_documents.sql','0005_backup.sql','0008_memory_usage.sql','0009_mission_usage.sql','0010_daily_digest.sql','0011_memory_evolution.sql'])sql.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
+ const sql=new DatabaseSync(':memory:');for(const name of ['0001_init.sql','0003_automations.sql','0004_documents.sql','0005_backup.sql','0008_memory_usage.sql','0009_mission_usage.sql','0010_daily_digest.sql','0011_memory_evolution.sql','0012_token_optimizer.sql'])sql.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
  const env={OWNER_TOKEN:'x'.repeat(48),DB:{prepare(q){return{bind(...p){const s=sql.prepare(q);return{async all(){return {results:s.all(...p)}},async first(){return s.get(...p)||null},async run(){return {meta:{changes:Number(s.run(...p).changes)}}}}}}}},ASSETS:{fetch:async()=>new Response('shell')}};
  const actualFetch=async(path,opt={})=>worker.fetch(new Request('https://local.test'+path,{...opt,headers:{Authorization:'Bearer '+env.OWNER_TOKEN,...opt.headers}}),env);
  async function create(n){const r=await actualFetch('/api/nodes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(n)});assert.equal(r.status,201);return r.json();}
@@ -81,7 +81,11 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  const missions=find(ids.nav,'◉  Missions');assert.ok(missions);await missions.fire('click');await until(()=>contains(ids.dashboard,'Créer la mission'));assert.ok(contains(ids.dashboard,'Suivi des missions'));assert.ok(contains(ids.dashboard,'MCP par catégorie de mission'));
  const galaxy=find(ids.nav,'✦  Galaxie');assert.ok(galaxy);await galaxy.fire('click');await until(()=>contains(ids.dashboard,'Fiches de la galaxie'));assert.ok(contains(ids.dashboard,'Fixture projet'));assert.ok(contains(ids.dashboard,'Rendu graphique indisponible'));await until(()=>contains(ids.dashboard,'Historique de la galaxie'));const intelligence=find(ids.nav,'◎  Intelligence');await intelligence.fire('click');await until(()=>contains(ids.dashboard,'Bilan quotidien automatique'));assert.ok(contains(ids.dashboard,'Mémoire autonome'));assert.ok(contains(ids.dashboard,'Évolution de la mémoire'));assert.ok(contains(ids.dashboard,'Source non renseignée'));
  const settings=find(ids.nav,'▰  Paramètres');assert.ok(settings);await settings.fire('click');await until(()=>contains(ids.dashboard,'Télécharger une sauvegarde chiffrée'));
- assert.ok(contains(ids.dashboard,'Depuis le début'));
+ assert.ok(contains(ids.dashboard,'Depuis le début'));assert.ok(contains(ids.dashboard,'Optimisation des tokens'));
+ const optimizer=ids.dashboard.children.find(e=>contains(e,'Optimisation des tokens'));
+ const modeGroup=optimizer.children.find(e=>e.className==='token-modes');assert.ok(modeGroup);
+ assert.equal(modeGroup.children[0].attrs['aria-pressed'],'true');await modeGroup.children[1].fire('click');
+ assert.equal(modeGroup.children[1].attrs['aria-pressed'],'true');assert.equal((await (await actualFetch('/api/token-optimizer')).json()).mode,'intelligent');
  const panel=ids.dashboard.children.find(e=>contains(e,'Télécharger une sauvegarde chiffrée'));assert.ok(panel);
  const passwords=panel.children.filter(e=>e.type==='password');assert.equal(passwords.length,3);
  passwords[0].value=passwords[1].value='phrase secrète locale de test';
@@ -95,3 +99,4 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  await find(ids['memory-suggestions'],'Reprendre ce texte dans le brouillon').fire('click');assert.equal(ids.content.value,'ancien texte');assert.equal((await (await actualFetch('/api/nodes/'+knowledge.id)).json()).content,'nouveau texte');
  }finally{Object.assign(globalThis,originals);sql.close();}
 });
+
