@@ -205,3 +205,8 @@ dialog,.dialog-header,.dialog-actions{background:#17191e}
 
 /* Token optimizer — existing graphite palette, touch-friendly controls. */
 .token-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.token-mode{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:13px 10px;text-align:left;border-radius:16px;overflow-wrap:anywhere}.token-mode strong{font-size:15px}.token-mode small{color:var(--muted);font-size:12px;line-height:1.35}.token-mode.selected{border-color:var(--orange);background:#ffa36313;box-shadow:inset 0 0 0 1px #ffa36344}.token-mode.selected strong{color:var(--orange)}.token-tools{display:grid;gap:6px}.token-tool{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.token-tool strong{min-width:0;font-size:13px}.token-tool small{font-size:11px;color:var(--muted)}.token-tool span{grid-row:1/3;grid-column:2;align-self:center;text-align:right;font-size:12px;color:var(--text)}@media(max-width:420px){.token-modes{grid-template-columns:1fr}.token-mode{min-height:68px;display:grid;grid-template-columns:1fr auto;align-items:center}.token-mode small:last-child{grid-column:1/-1}}
+
+/* Neural view: flat, quiet background for the actual memory network. */
+.galaxy-canvas.neural-map{background:#20212f}
+.boot-screen{background:#151622}
+#boot-canvas{background:#151622}
