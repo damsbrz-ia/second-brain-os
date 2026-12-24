@@ -181,3 +181,16 @@ de recherche, 78 % de sortie en moins en Éco face à Approfondi avec moins
 de résultats. Aucun ancien projet importé, aucune nouvelle dépense engagée,
 aucune V0.18. Migration, déploiement, OAuth distant et Safari/iPhone réel à
 vérifier après fusion. Voir TOKEN_OPTIMIZER_V017.md.
+
+## 24 décembre 2026 — V0.17 : carte neuronale et intro de croissance
+Affichage par défaut en carte 2D, inspirée de la référence visuelle : groupes
+par projet ou type, vrais nœuds de mémoire, tailles et couleurs par importance
+et catégorie, liens confirmés et suggestions distinctes. Zoom, déplacement,
+centrage, filtres, détails et ouverture conservés ; ancienne vue 3D accessible.
+Introduction automatique avant connexion : dessin procédural de branches
+successives pendant 3,8 s, sans donnée privée, son ni téléchargement vidéo.
+L’ancien MP4 est inchangé ; l’intro peut être passée et respecte la réduction
+des mouvements. Pas de modification serveur, de migration ni de V0.18.
+Tests locaux Node : 68/68 réussis ; test navigateur visuel non exécuté
+(exécutable Chromium absent de l’environnement). Safari iPhone et fluidité
+réelle à vérifier après fusion. Pas de dépense.

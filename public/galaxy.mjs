@@ -1,3 +1,4 @@
+import {neuralLayout,neuralPoint} from './neural-layout.mjs';
 import {buildGeometry,createWebGLRenderer,renderSize} from './galaxy-webgl.mjs';
 // Three spatial coordinates, perspective camera, Canvas renderer (no external library).
 export const COLORS={project:'#ff923f',knowledge:'#65d9ff',skill:'#b19cff',appointment:'#ff77ac',document:'#e8e4d8',goal:'#f8d260',task:'#69e6ab',decision:'#ff806f',report:'#a8b7ff',note:'#bec7d0'};
@@ -49,43 +50,46 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
  const timeFilter=el('select');timeFilter.setAttribute('aria-label','Période de création');for(const [v,label] of [['','Toutes les dates'],['7','7 derniers jours'],['30','30 derniers jours'],['cutoff','Jusqu’à une date']]){const o=el('option',label);o.value=v;timeFilter.append(o);}
  const cutoff=el('input');cutoff.type='date';cutoff.setAttribute('aria-label','Date limite de création (Paris)');cutoff.max=creationDay(new Date());cutoff.value=cutoff.max;cutoff.hidden=true;
  const timeNote=el('p','Filtre des fiches encore présentes selon leur date de création (Paris). Les liens sont ceux d’aujourd’hui, pas une reconstruction du passé.','galaxy-mode');
- const camera={yaw:.22,pitch:1.04,zoom:1.55,flat:false,target:{x:0,y:0,z:0}};let selected=null,filter={},frame=0,dead=false,hit=[],width=0,height=0,scene={nodes:[],edges:[]},ctx=null;
+ const camera={yaw:.22,pitch:1.04,zoom:1,flat:true,target:{x:0,y:0,z:0}};let selected=null,filter={},frame=0,dead=false,hit=[],width=0,height=0,scene={nodes:[],edges:[]},ctx=null;
  try{ctx=canvas.getContext?.('2d')||null}catch{}
  const gpu=el('canvas',undefined,'galaxy-canvas'),stage=el('div',undefined,'galaxy-stage'),mode=el('p',undefined,'galaxy-mode');
  let renderer=createWebGLRenderer(gpu),paused=!!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,immersive=false,flight=null,last=0,dirty=true,ratio=1,eco=true,arrivalStart=null,coast=null,sceneClock=0,clockLast=null;
  const added=new Set(newIds),zero={x:0,y:0,z:0};
  function active(){return renderer&&!camera.flat?gpu:canvas;}
- function sync(){gpu.hidden=active()!==gpu;canvas.hidden=active()!==canvas;mode.textContent=(renderer&&!camera.flat?'WebGL · ':'Canvas · ')+(camera.flat?'Vue 2D':'Vue 3D')+' · Fond cosmique décoratif, seules les étoiles des fiches sont interactives.';}
+ function sync(){gpu.hidden=active()!==gpu;canvas.hidden=active()!==canvas;mode.textContent=camera.flat?'Carte neuronale · Groupes par projet ou type, traits = relations enregistrées. Glisser pour déplacer, pincer pour zoomer.':(renderer?'WebGL':'Canvas')+' · Vue 3D';canvas.className='galaxy-canvas'+(camera.flat?' neural-map':'');}
  function upload(){renderer?.setScene(buildGeometry(scene,positions,COLORS,selected?.id,added));}
  function motion(){return !paused&&!doc.hidden&&renderer&&!camera.flat;}
- function travel(n){const p=positions.get(n.id);if(!p)return;coast=null;if(paused){camera.target={...p};camera.zoom=3.1;}else flight={from:{...camera.target},to:p,z:camera.zoom,start:null};drawSoon();}
+ function travel(n){const p=layout().get(n.id);if(!p)return;coast=null;if(paused){camera.target={...p};camera.zoom=3.1;}else flight={from:{...camera.target},to:p,z:camera.zoom,start:null};drawSoon();}
  function immersion(){immersive=!immersive;root.className=immersive?root.className+' galaxy-immersive':root.className.replace(/ galaxy-immersive/g,'');immersiveButton.textContent=immersive?'Quitter l’immersion':'Immersion';resize();}
  function onKey(e){if(e.key==='Escape'&&immersive){immersion();}}
  function visibility(){clockLast=null;if(doc.hidden){coast=null;flight=null;if(frame)win.cancelAnimationFrame(frame);frame=0;}else drawSoon();}
  function lost(e){e.preventDefault();renderer?.dispose();renderer=null;flight=null;coast=null;sync();if(!ctx){mode.textContent='Rendu graphique indisponible : utilise la liste des fiches.';stage.hidden=true;}resize();}
  const positions=new Map(data.nodes.map(n=>[n.id,coordinates(n)]));
+ const neural=neuralLayout(data.nodes,LABELS);
+ const pointFor=p=>camera.flat?neuralPoint(p,camera,width,height):projectPoint(p,camera,width,height);
+ const layout=()=>camera.flat?neural.positions:positions;
  gpu.setAttribute('aria-label','Galaxie WebGL interactive ; utiliser la liste pour accéder aux fiches.');
- canvas.setAttribute('aria-label','Galaxie interactive : glisser pour tourner, pincer pour zoomer. Liste des fiches disponible sous la carte.');
- const reset=btn('Recentrer',()=>{Object.assign(camera,{yaw:.22,pitch:camera.flat?Math.PI/2:1.04,zoom:1.55,target:{...zero}});flight=null;coast=null;drawSoon()});
- const flat=btn('Vue 2D',()=>{camera.flat=!camera.flat;camera.pitch=camera.flat?Math.PI/2:1.04;flat.textContent=camera.flat?'Vue 3D':'Vue 2D';flight=null;coast=null;sync();resize()});
+ canvas.setAttribute('aria-label','Galaxie interactive : glisser pour déplacer ou tourner, pincer pour zoomer. Liste des fiches disponible sous la carte.');
+ const reset=btn('Recentrer',()=>{Object.assign(camera,{yaw:.22,pitch:camera.flat?Math.PI/2:1.04,zoom:camera.flat?1:1.55,target:{...zero}});flight=null;coast=null;drawSoon()});
+ const flat=btn('Vue 3D',()=>{camera.flat=!camera.flat;camera.pitch=camera.flat?Math.PI/2:1.04;camera.target={...zero};camera.zoom=camera.flat?1:1.55;flat.textContent=camera.flat?'Vue 3D':'Carte neuronale';flight=null;coast=null;sync();resize()});
  const plus=btn('＋',()=>zoom(1.25)),minus=btn('−',()=>zoom(.8));plus.setAttribute('aria-label','Zoom avant');minus.setAttribute('aria-label','Zoom arrière');
  const suggestions=btn('Suggestions : masquées',()=>{filter.suggestions=!filter.suggestions;suggestions.setAttribute('aria-pressed',String(filter.suggestions));suggestions.textContent=filter.suggestions?'Suggestions : visibles':'Suggestions : masquées';refresh()});
  const immersiveButton=btn('Immersion',immersion),pause=btn(paused?'Animer':'Pause',()=>{paused=!paused;pause.textContent=paused?'Animer':'Pause';if(paused){flight=null;coast=null;}pause.setAttribute('aria-pressed',String(paused));clockLast=null;drawSoon()}),quality=btn('Éco',()=>{eco=!eco;quality.textContent=eco?'Éco':'HD';resize()});
  pause.setAttribute('aria-pressed',String(paused));suggestions.setAttribute('aria-pressed','false');tools.append(select,search,timeFilter,cutoff,plus,minus,reset,flat,suggestions,immersiveButton,pause,quality);root.append(tools,counts,mode,timeNote);
- if(!ctx)flat.disabled=true;
+ if(!ctx){camera.flat=false;camera.zoom=1.55;flat.disabled=true;}
  if(ctx||renderer){stage.append(canvas,gpu);root.append(stage);sync();}else{root.append(el('p','Rendu graphique indisponible : utilise la liste des fiches.'));plus.disabled=minus.disabled=flat.disabled=reset.disabled=immersiveButton.disabled=pause.disabled=quality.disabled=true;}
  for(const [type,label] of Object.entries(LABELS)){const l=el('span',label,'galaxy-type');l.style.color=COLORS[type];legend.append(l);}
  root.append(legend,detail,list);
- function zoom(f){flight=null;coast=null;camera.zoom=Math.max(.5,Math.min(5,camera.zoom*f));drawSoon();}
- function choose(n){selected=n;upload();detail.replaceChildren();if(!n){detail.append(el('p','Sélectionne une étoile ou une fiche.'));drawSoon();return;}
-  detail.append(el('strong',n.title),el('p',(LABELS[n.type]||n.type)+' · Importance '+n.importance+'/5'+(creationDay(n.created_at)?' · Créée le '+creationDay(n.created_at):'')),btn('Ouvrir la fiche',()=>{if(immersive)immersion();open(n.id)}),btn('Voyager vers l’étoile',()=>travel(n)));
+ function zoom(f){flight=null;coast=null;camera.zoom=Math.max(.5,Math.min(camera.flat?12:5,camera.zoom*f));drawSoon();}
+ function choose(n){selected=n;upload();detail.replaceChildren();if(!n){detail.append(el('p','Sélectionne un neurone ou une fiche.'));drawSoon();return;}
+  detail.append(el('strong',n.title),el('p',(LABELS[n.type]||n.type)+' · Importance '+n.importance+'/5'+(creationDay(n.created_at)?' · Créée le '+creationDay(n.created_at):'')),btn('Ouvrir la fiche',()=>{if(immersive)immersion();open(n.id)}),btn('Centrer sur la fiche',()=>travel(n)));
   const neighbors=data.edges.filter(e=>e.source_id===n.id||e.target_id===n.id).filter(e=>e.status==='confirmed'||filter.suggestions&&e.status==='suggested');
   detail.append(el('p',neighbors.length+' relation(s) chargée(s)'));
   for(const e of neighbors.slice(0,12)){const other=data.nodes.find(x=>x.id===(e.source_id===n.id?e.target_id:e.source_id));if(other)detail.append(btn(other.title+' · '+(e.status==='suggested'?'suggestion':e.type),()=>choose(other)));}
   if(neighbors.length>12)detail.append(el('p','12 premières relations affichées ; ouvrir la fiche pour la suite.'));
   drawSoon();
  }
- function refresh(){filter.type=select.value;filter.query=search.value;cutoff.hidden=timeFilter.value!=='cutoff';filter.until=timeFilter.value==='cutoff'?cutoff.value:'';const days=Number(timeFilter.value);const date=new Date(creationDay(new Date())+'T00:00:00Z');date.setUTCDate(date.getUTCDate()-Math.max(0,days-1));filter.since=days>0?date.toISOString().slice(0,10):'';scene=visibleGraph(data,filter);upload();counts.textContent=scene.nodes.length+' étoile(s) · '+scene.edges.length+' lien(s) visible(s) · '+data.nodes.length+' fiches chargées'+(data.partial?' · Chargement partiel (limites de sécurité)':'');
+ function refresh(){filter.type=select.value;filter.query=search.value;cutoff.hidden=timeFilter.value!=='cutoff';filter.until=timeFilter.value==='cutoff'?cutoff.value:'';const days=Number(timeFilter.value);const date=new Date(creationDay(new Date())+'T00:00:00Z');date.setUTCDate(date.getUTCDate()-Math.max(0,days-1));filter.since=days>0?date.toISOString().slice(0,10):'';scene=visibleGraph(data,filter);upload();counts.textContent=scene.nodes.length+' fiche(s) · '+scene.edges.length+' lien(s) visible(s) · '+data.nodes.length+' fiches chargées'+(data.partial?' · Chargement partiel (limites de sécurité)':'');
   if(selected&&!scene.nodes.some(n=>n.id===selected.id))choose(null);
   list.replaceChildren(el('h3','Fiches de la galaxie'),el('p',scene.nodes.length?'50 premières fiches filtrées au maximum ; affiner par titre.':'Aucune fiche correspondante.'));
   for(const n of scene.nodes.slice(0,50))list.append(btn(n.title+' · '+(LABELS[n.type]||n.type),()=>choose(n)));drawSoon();
@@ -97,12 +101,26 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
  function draw(timestamp=0){frame=0;if(dead||(!ctx&&!renderer)||doc.hidden)return;if(!dirty&&!flight&&timestamp-last<(coast?33:eco?66:33)){tick();return;}dirty=false;last=timestamp;if(clockLast!==null&&!paused)sceneClock+=Math.min(100,timestamp-clockLast);clockLast=timestamp;if(coast){coast.v=orbitStep(camera,coast.v,timestamp-coast.last);coast.last=timestamp;if(Math.hypot(coast.v.x,coast.v.y)<.00025)coast=null;}if(added.size){if(arrivalStart===null)arrivalStart=timestamp;if(timestamp-arrivalStart>8000){added.clear();upload();}}
  if(flight){if(flight.start===null)flight.start=timestamp;const u=Math.min(1,(timestamp-flight.start)/950),v=u*u*(3-2*u);for(const k of ['x','y','z'])camera.target[k]=flight.from[k]+(flight.to[k]-flight.from[k])*v;camera.zoom=flight.z+(3.1-flight.z)*v;if(u===1)flight=null;}
  if(!(renderer&&!camera.flat)&&ctx)ctx.clearRect(0,0,width,height);const projected=new Map(),points=[];
-  for(const n of scene.nodes){const p=projectPoint(positions.get(n.id),camera,width,height);if(p.x< -40||p.y< -40||p.x>width+40||p.y>height+40)continue;const size=Math.min(25,Math.max(4,(3+n.importance*1.6)*(3/p.depth)*Math.sqrt(camera.zoom)));const point={...p,n,size};points.push(point);projected.set(n.id,point);}
+  for(const n of scene.nodes){const p=pointFor(layout().get(n.id));if(p.x< -40||p.y< -40||p.x>width+40||p.y>height+40)continue;const size=camera.flat?Math.min(12,Math.max(n.type==='project'?3:1.15,(n.type==='project'?7:2.1+(n.importance||1)*.25)*Math.sqrt(camera.zoom)*Math.min(1,20/Math.sqrt(Math.max(1,scene.nodes.length))))):Math.min(25,Math.max(4,(3+n.importance*1.6)*(3/p.depth)*Math.sqrt(camera.zoom)));const point={...p,n,size};points.push(point);projected.set(n.id,point);}
   hit=points;
   if(renderer&&!camera.flat){const center=projectPoint(zero,camera,width,height);renderer.draw({camera,width:gpu.width,height:gpu.height,dpr:ratio,time:sceneClock/1000,origin:{x:2*center.x/width-1,y:1-2*center.y/height}});tick();return;}
   if(!ctx)return;
-  for(const kind of ['confirmed','suggested']){ctx.beginPath();ctx.strokeStyle=kind==='confirmed'?'rgba(255,173,104,.30)':'rgba(144,177,223,.36)';ctx.lineWidth=kind==='confirmed'?.8:1;ctx.setLineDash(kind==='confirmed'?[]:[3,5]);for(const e of scene.edges){if(e.status!==kind)continue;const a=projected.get(e.source_id),b=projected.get(e.target_id);if(a&&b){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}}ctx.stroke();}
-  ctx.setLineDash([]);points.sort((a,b)=>b.depth-a.depth);for(const p of points){const color=COLORS[p.n.type]||'#fff';ctx.drawImage(sprite(color),p.x-p.size,p.y-p.size,p.size*2,p.size*2);if(selected?.id===p.n.id){ctx.beginPath();ctx.arc(p.x,p.y,p.size+3,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#fff';ctx.font='12px system-ui';ctx.fillText(p.n.title.slice(0,42),Math.min(width-130,Math.max(5,p.x+8)),Math.max(18,p.y-12));}}
+  for(const kind of ['confirmed','suggested']){ctx.beginPath();ctx.strokeStyle=kind==='confirmed'?(camera.flat?'rgba(177,185,211,.25)':'rgba(255,173,104,.30)'):'rgba(144,177,223,.56)';ctx.lineWidth=kind==='confirmed'?.8:1;ctx.setLineDash(kind==='confirmed'?[]:[3,5]);for(const e of scene.edges){if(e.status!==kind)continue;const a=projected.get(e.source_id),b=projected.get(e.target_id);if(a&&b){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}}ctx.stroke();}
+  if(camera.flat&&selected){ctx.beginPath();ctx.setLineDash([]);ctx.strokeStyle='#e2d5a5';ctx.lineWidth=1.5;for(const e of scene.edges){if(e.status!=='confirmed'||(e.source_id!==selected.id&&e.target_id!==selected.id))continue;const a=projected.get(e.source_id),b=projected.get(e.target_id);if(a&&b){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}}ctx.stroke();}
+  ctx.setLineDash([]);points.sort((a,b)=>b.depth-a.depth);for(const p of points){const color=COLORS[p.n.type]||'#fff';if(camera.flat){ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}else ctx.drawImage(sprite(color),p.x-p.size,p.y-p.size,p.size*2,p.size*2);if(selected?.id===p.n.id){ctx.beginPath();ctx.arc(p.x,p.y,p.size+3,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#fff';ctx.font='12px system-ui';ctx.fillText(p.n.title.slice(0,42),Math.max(5,Math.min(width-130,p.x+8)),Math.max(18,p.y-12));}}
+  if(camera.flat){
+   const visible=new Set(scene.nodes.map(n=>n.id));
+   ctx.font='11px system-ui';ctx.fillStyle='#d5d8e6';
+   const occupied=[];
+   for(const c of neural.clusters){
+    if(!c.members.some(n=>visible.has(n.id)))continue;
+    const p=neuralPoint(c,camera,width,height),label=c.label.slice(0,24),x=p.x,y=p.y-c.radius*p.scale-7;
+    const tw=ctx.measureText?.(label).width||label.length*6;
+    if(x-tw/2<4||x+tw/2>width-4||y<12||y>height||occupied.some(o=>Math.abs(o.y-y)<14&&Math.abs(o.x-x)<(o.w+tw)/2+5))continue;
+    ctx.textAlign='center';ctx.fillText(label,x,y);occupied.push({x,y,w:tw});
+   }
+   ctx.textAlign='start';
+  }
   hit=points;tick();
  }
  const pointers=new Map();let moved=false,velocity={x:0,y:0},lastMove=0;
@@ -112,6 +130,7 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
   let dx=e.clientX-old.x,dy=e.clientY-old.y;pointers.set(e.pointerId,{...old,x:e.clientX,y:e.clientY});
   if(pointers.size===2){if(dist>0)zoom(distance()/dist);moved=true;velocity={x:0,y:0};}
   else if(pointers.size===1){if(!moved){dx=e.clientX-old.startX;dy=e.clientY-old.startY;if(Math.hypot(dx,dy)<8)return;moved=true;}
+   if(camera.flat){const scale=Math.min(width,height)*.34*camera.zoom;camera.target.x-=dx/scale;camera.target.y-=dy/scale;velocity={x:0,y:0};drawSoon();return;}
    const dt=Math.max(8,Math.min(80,e.timeStamp-lastMove||16));camera.yaw+=dx*.009;if(!camera.flat)camera.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,camera.pitch+dy*.009));
    velocity={x:Math.max(-.012,Math.min(.012,dx*.009/dt)),y:camera.flat?0:Math.max(-.012,Math.min(.012,dy*.009/dt))};lastMove=e.timeStamp;drawSoon();}
  }

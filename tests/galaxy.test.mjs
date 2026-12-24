@@ -19,7 +19,7 @@ test('Galaxie : harnais Canvas, dessin, boutons et ouverture de fiche',async()=>
  const {mountGalaxy}=await import('../public/galaxy.mjs');
  let frames=new Map(),seq=0,strokes=0,draws=0,cleared=0,opened='';
  const gradient={addColorStop(){}};
- const ctx={setTransform(){},clearRect(){cleared++},createRadialGradient(){return gradient},fillRect(){},beginPath(){},setLineDash(){},moveTo(){},lineTo(){},stroke(){strokes++},drawImage(){draws++},arc(){},fillText(){}};
+ const ctx={setTransform(){},clearRect(){cleared++},createRadialGradient(){return gradient},fillRect(){},beginPath(){},setLineDash(){},moveTo(){},lineTo(){},stroke(){strokes++},drawImage(){draws++},fill(){draws++},arc(){},fillText(){}};
  const win={devicePixelRatio:2,requestAnimationFrame(fn){const id=++seq;frames.set(id,fn);return id},cancelAnimationFrame(id){frames.delete(id)},addEventListener(){},removeEventListener(){}};
  class E{constructor(tag){this.tagName=tag;this.children=[];this.style={};this.handlers={};this.value='';this.textContent='';this.ownerDocument=doc;}append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs}setAttribute(){}addEventListener(k,f){this.handlers[k]=f}getContext(){return ctx}getBoundingClientRect(){return {width:430,height:600,left:0,top:0}}}
  const doc={defaultView:win,createElement:t=>new E(t)},root=new E('div');
@@ -28,7 +28,8 @@ test('Galaxie : harnais Canvas, dessin, boutons et ouverture de fiche',async()=>
  function find(r,t){if(r.textContent===t)return r;return r.children.map(c=>find(c,t)).find(Boolean);}
  function tick(){const pending=[...frames.values()];frames.clear();for(const f of pending)f();}
  tick();assert.equal(draws,2);assert.ok(strokes>0);assert.ok(cleared>0);
- find(root,'Vue 2D').handlers.click();tick();assert.ok(find(root,'Vue 3D'));
+ find(root,'Vue 3D').handlers.click();tick();assert.ok(find(root,'Carte neuronale'));
+ find(root,'Carte neuronale').handlers.click();tick();assert.ok(find(root,'Vue 3D'));
  find(root,'Alpha · Projets').handlers.click();tick();find(root,'Ouvrir la fiche').handlers.click();assert.equal(opened,'a');
  cleanup();assert.equal(frames.size,0);
 });
