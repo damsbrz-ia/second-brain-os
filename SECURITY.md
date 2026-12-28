@@ -20,3 +20,5 @@ Ce paragraphe remplace les anciennes instructions d'export JSON en clair. Les ex
 
 ### V0.18 — Contrôle des nouvelles opérations
 Recherche construite à partir de tokens bornés et paramètres SQL ; aucune interprétation de contenu comme permission. Les actions de mémoire ne sont proposées qu'en écriture dans le coffre privé ; confirmation et contrôle de concurrence, historique existant, archivage réversible et sans transfert de contenu. Aucun changement OAuth, aucun secret nouveau. Audit ciblé sur ces surfaces et tests de régression, pas un audit exhaustif de l'environnement Cloudflare réel ou du téléphone.
+
+V0.19 : OCR local même origine ; CSP permet wasm-unsafe-eval (WebAssembly uniquement) et blob pour images, pas pour scripts/workers. PDF traité sans exécution des scripts contenus ; texte confirmé non fiable, jamais une instruction. Écriture protégée et contrôle de révision, historique sans texte privé dupliqué. Voir DOCUMENTS_V019.md.

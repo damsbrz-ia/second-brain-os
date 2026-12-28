@@ -1,6 +1,6 @@
 {
   "name": "second-brain-os",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,10 +11,15 @@
     "dev": "npx wrangler dev",
     "deploy": "npx wrangler deploy",
     "db:migrate": "npx wrangler d1 migrations apply second-brain-os-db --remote",
-    "test:oauth": "wrangler deploy --dry-run --outdir .wrangler/oauth-test-bundle && node scripts/test-oauth-local.mjs .wrangler/oauth-test-bundle/index.js"
+    "test:oauth": "wrangler deploy --dry-run --outdir .wrangler/oauth-test-bundle && node scripts/test-oauth-local.mjs .wrangler/oauth-test-bundle/index.js",
+    "build:documents": "node scripts/build-doc-vendor.mjs"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.5.0"
+    "@cloudflare/workers-oauth-provider": "1.5.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/fra": "1.0.0",
+    "pdfjs-dist": "5.6.205",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "wrangler": "4.176.0"

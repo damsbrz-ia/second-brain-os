@@ -9,7 +9,7 @@ export async function restoreIsolated(payload,output){
  let db;
  try{
   db=new DatabaseSync(output);
-  for(const name of ['0001_init.sql','0002_oauth_consent.sql','0003_automations.sql','0004_documents.sql','0005_backup.sql'])db.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
+  for(const name of ['0001_init.sql','0002_oauth_consent.sql','0003_automations.sql','0004_documents.sql','0005_backup.sql','0013_document_analysis.sql'])db.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
   const triggers=db.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger'").all();
   const quote=s=>'"'+s.replaceAll('"','""')+'"';
   db.exec('BEGIN; PRAGMA defer_foreign_keys=ON;');
@@ -19,7 +19,8 @@ export async function restoreIsolated(payload,output){
   for(const t of TABLES){
    const columns=db.prepare('PRAGMA table_info('+t+')').all().map(c=>c.name);
    const insert=db.prepare('INSERT INTO '+t+'('+columns.map(quote).join(',')+') VALUES('+columns.map(()=>'?').join(',')+')');
-   for(const row of payload.tables[t]){
+   for(const original of payload.tables[t]){
+    const row=t==='document_files'&&!Object.hasOwn(original,'analysis_revision')&&!Object.hasOwn(original,'analysis_json')?{...original,analysis_revision:0,analysis_json:'{}'}:original;
     if(Object.keys(row).length!==columns.length||columns.some(c=>!Object.hasOwn(row,c)||!['string','number'].includes(typeof row[c])&&row[c]!==null))throw Error('Colonnes incompatibles : '+t);
     insert.run(...columns.map(c=>row[c]));
    }

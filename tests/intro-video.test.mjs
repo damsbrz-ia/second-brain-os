@@ -56,6 +56,6 @@ test('Passer, quitter ou mouvement réduit ne relancent rien',()=>{
 test('CSP statique : uniquement médias du site, sans ouverture scripts ou connexions',async()=>{
  const response=await worker.fetch(new Request('https://test.local/'),{ASSETS:{fetch:async()=>new Response('shell')}});
  const csp=response.headers.get('content-security-policy');
- assert.ok(csp.includes("media-src 'self';"));assert.ok(!csp.includes('blob:'));
+ assert.ok(csp.includes("media-src 'self';"));assert.ok(csp.includes("img-src 'self' data: blob:;"));assert.ok(csp.includes("worker-src 'self';"));assert.ok(!csp.match(/script-src[^;]*blob:/));
  assert.ok(csp.includes("script-src 'self'"));assert.ok(csp.includes("connect-src 'self'"));
 });

@@ -202,3 +202,9 @@ réelle à vérifier après fusion. Pas de dépense.
 - Nouveaux outils MCP et routes REST avec contrôle d'écriture, périmètre privé et tests de permissions. Aucun import, dépense, modèle externe ni modification 3D.
 - Développement et tests locaux ; le déploiement reste à valider après fusion. Pas de vraie recherche vectorielle ni de contradiction établie automatiquement. Guide : MEMORY_V018.md.
 - Preuves : 70/70 tests `npm test`, suite OAuth/D1 Miniflare complète réussie, bundle Wrangler dry-run réussi. Voir TEST_REPORT.md. Aucun déploiement de cette version effectué.
+
+## 28 décembre 2026 — V0.19 : intelligence documentaire
+- Développement sur main V0.18 (dfaf93ed51767c22197660d9c209c8c2b388eba2).
+- PDF.js et Tesseract.js auto-hébergés ; extraction locale, limites mobiles, aperçu/correction/confirmation, FTS, aperçu extractif, sauvegarde et audit de réindexation.
+- Migration additive 0013, droits écriture/lecture et révision contrôlés ; aucun import, dépense ou nouvelle ressource Cloudflare. Guide DOCUMENTS_V019.md.
+- Tests locaux : 71/71 Node, Chromium sur PDF natif, PNG OCR, PDF scanné, aucune requête externe ; dry-run Wrangler et OAuth/D1 local. Production et Safari iPhone restent à vérifier.

@@ -45,3 +45,6 @@ Feuille de route par projet, versions à trois étapes avec rapports justificati
 
 ### V0.18 — Mémoire intelligente avancée
 Recherche FTS enrichie de synonymes locaux, relecture déclarée, comparaison et archivage contrôlé des doublons stricts. Voir [MEMORY_V018.md](MEMORY_V018.md). Aucun modèle distant ni nouvelle ressource Cloudflare.
+
+### V0.19 — Intelligence documentaire
+Extraction locale des PDF, OCR français/anglais, aperçu révisable, recherche dans les pièces jointes, aperçu extractif via MCP. Migration additive 0013. [Guide et limites](DOCUMENTS_V019.md).

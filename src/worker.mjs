@@ -7,7 +7,7 @@ import {missionService,MISSION_KINDS,MISSION_STATES} from './missions.mjs';
 import {recordUsage,usageSummary,missionUsageSummary} from './usage.mjs';
 import {ShareError,collaboratorKey,shareOwner,shareRoute,sharedTools} from './collaboration.mjs';
 import {validInput} from './mcp-input.mjs';
-import {DocumentError,uploadFile,fileInfo,downloadFile,ftsQuery,suggestedMemory} from './documents.mjs';
+import {DocumentError,uploadFile,fileInfo,downloadFile,ftsQuery,suggestedMemory,saveDocumentAnalysis,documentDigest} from './documents.mjs';
 import {automationStatus} from './automations.mjs';
 const BACKUP_TABLES=['folders','nodes','relations','history','automation_runs','github_events','document_files'];
 const TYPES=['note','project','knowledge','skill','appointment','document','goal','task','decision','report'];
@@ -218,6 +218,7 @@ const toolset=[
  ['archive_memory_duplicate','Archiver un doublon strict après confirmation, sans transfert ni suppression.',true,{id:schemas.key,keep_id:schemas.key,revision:revisionSchema,keep_revision:revisionSchema,confirmed:{type:'boolean'}},['id','keep_id','revision','keep_revision','confirmed'],qualityMemory.consolidate],
  ['memory_version','Lire une ancienne version de fiche à partir de son identifiant de journal',false,{id:schemas.key,history_id:{type:'integer',minimum:1}},['id','history_id'],(e,a)=>memoryVersion(e,a.id,a.history_id)],
  ['search_memory','Recherche FTS avec synonymes locaux (pas d’embeddings), extraits et IDs. search_mode lexical pour recherche stricte. mode/limit/offset/max_chars optionnels ; continuer avec next_offset.',false,{q:schemas.query,type:schemas.nodeType,project_id:schemas.key,search_mode:{type:'string',enum:['lexical','concepts']},...pageSchema},['q'],memorySearchCompact],
+ ['document_digest','Aperçu extractif et mots fréquents du texte documentaire indexé ; source non vérifiée, lecture seule.',false,{id:schemas.key},['id'],async(e,a)=>documentDigest(e,await getNode(e,a.id))],
  ['document_info','Métadonnées, page de texte indexé, sans binaire ; text_offset pour continuer. mode/max_chars optionnels.',false,{id:schemas.key,mode:profileSchema,max_chars:budgetSchema,text_offset:{type:'integer',minimum:0,maximum:50000}},['id'],documentCompact],
  ['memory_suggestions','Suggestions lexicales non confirmées, aucune écriture',false,{id:schemas.key},['id'],async(e,a)=>({suggestions:await suggestedMemory(e,await getNode(e,a.id)),notice:'Hypothèses fondées sur les mots du titre et tags, à vérifier.'})],
  ['automation_status','Consulter le journal des 10 derniers lots de maintenance',false,{},[],automationStatus],
@@ -271,13 +272,13 @@ export async function mcp(req,env,s,tools=toolset){
  }
  return error(-32601,'Method not found');
 }
-async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if(!p.startsWith('/api/')&&p!=='/mcp'){const resp=await env.ASSETS.fetch(req);const h=new Headers(resp.headers);h.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','no-referrer');return new Response(resp.body,{status:resp.status,headers:h});}
+async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if(!p.startsWith('/api/')&&p!=='/mcp'){const resp=await env.ASSETS.fetch(req);const h=new Headers(resp.headers);h.set('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','no-referrer');return new Response(resp.body,{status:resp.status,headers:h});}
  const origin=req.headers.get('Origin');if(origin&&origin!==u.origin)fail(403,'Origine non autorisée');
  if(p.startsWith('/api/shared/')){const k=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];const actor=owner(req,env)?shareOwner:await collaboratorKey(env,k);return shareRoute(req,env,actor,u,body,json);}
  const s=scope(req,env);if(p==='/mcp')return mcp(req,env,s);if(m!=='GET')write(s);
  const review=p.match(/^\/api\/nodes\/([^/]+)\/(review|versions\/([0-9]+))$/);if(review&&m==='GET')return json(review[2]==='review'?await memoryReview(env,review[1]):await memoryVersion(env,review[1],Number(review[3])));
- const doc=p.match(/^\/api\/nodes\/([^/]+)\/(file|file-download|suggestions)$/);
- if(doc){const node=await getNode(env,doc[1]);if(doc[2]==='file'&&m==='GET')return json(await fileInfo(env,node,true));if(doc[2]==='file'&&m==='POST')return json(await uploadFile(env,node,await body(req,720000)),201);if(doc[2]==='file-download'&&m==='GET')return json(await downloadFile(env,node));if(doc[2]==='suggestions'&&m==='GET')return json({suggestions:await suggestedMemory(env,node)});}
+ const doc=p.match(/^\/api\/nodes\/([^/]+)\/(file|file-download|suggestions|file-analysis|file-digest)$/);
+ if(doc){const node=await getNode(env,doc[1]);if(doc[2]==='file-analysis'&&m==='POST')return json(await saveDocumentAnalysis(env,node,await body(req,350000)));if(doc[2]==='file-digest'&&m==='GET')return json(await documentDigest(env,node));if(doc[2]==='file'&&m==='GET')return json(await fileInfo(env,node,true));if(doc[2]==='file'&&m==='POST')return json(await uploadFile(env,node,await body(req,720000)),201);if(doc[2]==='file-download'&&m==='GET')return json(await downloadFile(env,node));if(doc[2]==='suggestions'&&m==='GET')return json({suggestions:await suggestedMemory(env,node)});}
  if(p==='/api/memory-reviewed'&&m==='POST')return json(await qualityMemory.markReviewed(env,validObject(await body(req))));
  if(p==='/api/memory-consolidate'&&m==='POST')return json(await qualityMemory.consolidate(env,validObject(await body(req))));
  if(p==='/api/memory-health'&&m==='GET')return json(await autonomy.review(env,{...(u.searchParams.has('type')?{type:u.searchParams.get('type')}:{}),...(u.searchParams.has('after')?{after:u.searchParams.get('after')}:{}),...(u.searchParams.has('revision')?{revision:u.searchParams.get('revision')}:{}),...(u.searchParams.has('limit')?{limit:Number(u.searchParams.get('limit'))}:{})}));

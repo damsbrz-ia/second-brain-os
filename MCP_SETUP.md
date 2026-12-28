@@ -53,3 +53,6 @@ V0.13 : actualiser le plugin après migration 0010. Quatre nouveaux outils en le
 
 ### V0.18
 `search_memory` propose `search_mode: "concepts"` (par défaut) ou `"lexical"`. `memory_review` expose les doublons stricts et les variantes. `mark_memory_reviewed` et `archive_memory_duplicate` exigent une permission d'écriture, des révisions actuelles et une confirmation explicite ; les invités n'y ont pas accès. Voir [MEMORY_V018.md](MEMORY_V018.md). Actualiser les outils après déploiement.
+
+### V0.19
+`document_digest(id)` : lecture privée uniquement, aperçu extractif borné des pièces jointes indexées, mots fréquents, provenance et repères page où présents ; contenu non vérifié. Réactualiser les outils après déploiement. `document_info` conserve sa pagination et renvoie aussi l'état d'analyse. L'OCR se lance dans l'interface, pas via MCP. Les espaces invités restent isolés.

@@ -31,3 +31,5 @@ Migration 0004 additive. document_files : node_id (PK/FK), filename, mime, bytes
 
 ## V0.7
 backup_revision est une table dérivée singleton id=1 avec identifiant aléatoire 128 bits ; triggers INSERT/UPDATE/DELETE sur folders, nodes, relations, history, automation_runs, github_events, document_files. Marqueur utilisé pour comparer manifeste et pages d'export ; pas de données de sécurité exportées. Payload v4 contient les sept tables métier, les comptes et volume d'octets originaux. La restauration isolée reconstruit le schéma à partir des migrations, restaure les lignes et les identifiants et recrée l'index FTS. OAuth/KV et consentements éphémères exclus. Voir BACKUP.md.
+
+V0.19 : migration 0013 additive sur document_files (analysis_revision entier, analysis_json JSON de provenance déclarée). Le texte extrait confirmé remplace extracted_text, déclenche le rafraîchissement FTS, l'audit et la révision sauvegarde. Aucun original n'est modifié ; anciens exports v4 acceptés.

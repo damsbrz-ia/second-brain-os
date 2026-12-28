@@ -37,6 +37,8 @@ export async function verifyBackup(payload){
   check(nodes.get(f.node_id)?.type==='document'&&Number.isSafeInteger(f.bytes)&&f.bytes>0&&f.bytes<=524288&&typeof f.data_base64==='string'&&f.data_base64.length<=699052&&/^[a-f0-9]{64}$/.test(f.sha256),'Fichier invalide');
   const raw=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(f.data_base64):Uint8Array.from(atob(f.data_base64),c=>c.charCodeAt(0));
   check(raw.length===f.bytes&&hex(await crypto.subtle.digest('SHA-256',raw))===f.sha256,'Intégrité de fichier incorrecte');
+  check(typeof f.extracted_text==='string'&&Array.from(f.extracted_text).length<=50000&&!f.extracted_text.includes('\0'),'Texte indexé invalide');
+  if(Object.hasOwn(f,'analysis_json')||Object.hasOwn(f,'analysis_revision')){check(Number.isSafeInteger(f.analysis_revision)&&f.analysis_revision>=0&&typeof f.analysis_json==='string'&&f.analysis_json.length<=2000,'Analyse invalide');const a=JSON.parse(f.analysis_json);check(a&&typeof a==='object'&&!Array.isArray(a),'Analyse invalide');}
   bytes+=raw.length;
  }
  check(bytes<=20971520&&bytes===payload.manifest.document_bytes,'Volume documentaire incohérent');
