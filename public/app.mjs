@@ -224,7 +224,7 @@ async function load(append=false){
   if(projectType==='task'){const states=make('div',undefined,'quick-actions');for(const [s,label] of [['','Toutes'],...Object.entries(statuses)])states.append(button(label+' ('+countRows(data.counts,'task',s)+')',()=>{taskState=s;void load()},'pill'+(taskState===s?' active':'')));$('dashboard').append(states);}
   }
  }
- if(browse==='documents'&&!term&&!append){panel('Bibliothèque documentaire','Crée une fiche Document, enregistre-la puis joins un PDF, une image ou un fichier texte (512 Kio maximum). Texte UTF-8 indexé automatiquement ; PDF et images analysables localement après import.');}
+ if(browse==='documents'&&!term&&!append){const library=panel('Bibliothèque documentaire','Crée une fiche Document, enregistre-la puis joins un PDF, une image ou un texte (512 Kio maximum).');renderDocumentSearch(library,run);}
  if(f&&!term&&!append){const children=folders.filter(x=>x.parent_id===f.id);if(children.length){const p=section('Sous-dossiers');const row=make('div',undefined,'folder-grid');for(const child of children)row.append(quick('▰  '+child.name,child.id));p.append(row)}if(writable()){const row=make('div',undefined,'action-row');row.append(button('Renommer le dossier',async()=>{const name=prompt('Nouveau nom',f.name);if(name){try{await request('folders/'+f.id,'PATCH',{name});await refreshFolders();await load()}catch(e){status(e.message)}}}));$('dashboard').append(row)}}
  const size=browse==='calendar'&&!term?100:30;const q=new URLSearchParams({limit:String(size),offset:String(page)});
  if(term){if($('search').value.trim()){q.set('q',$('search').value.trim());q.set('smart',$('search-mode').value==='lexical'?'1':'2');}if($('type-filter').value)q.set('type',$('type-filter').value);if($('tag-filter').value.trim())q.set('tag',$('tag-filter').value.trim().toLowerCase());if($('state-filter').value)q.set('status',$('state-filter').value);}
@@ -295,6 +295,50 @@ async function renderTaskValidation(n,run){
  const validate=button('Valider la tâche avec rapport',async()=>{if(editorDirty)return $('editor-error').textContent='Enregistre les modifications avant validation.';const reportId=manual.value.trim()||select.value;if(!reportId||!reason.value.trim())return $('editor-error').textContent='Rapport et justification requis.';if(!confirm('Confirmer la réalisation de cette tâche ?'))return;validate.disabled=true;try{const updated=await api('roadmap-task-validation','PATCH',{id:n.id,revision:n.revision,report_id:reportId,reason:reason.value,confirmed:true});await openEditor(updated);await load();}catch(e){if(run===editorSequence)$('editor-error').textContent=e.message;}finally{validate.disabled=false;}},'primary');
  root.append(select,manual,reason,validate);
 }
+function renderDocumentSearch(root,run){
+ const q=make('input'),format=make('select'),match=make('select'),results=make('div',undefined,'document-results'),message=make('p');
+ q.placeholder='Mots dans les fichiers…';q.maxLength=200;q.setAttribute('aria-label','Rechercher dans les documents');format.setAttribute('aria-label','Format du document');match.setAttribute('aria-label','Mode de recherche');
+ appendOptions(format,[['all','Tous les formats'],['pdf','PDF'],['image','Images'],['text','Fichiers texte']]);appendOptions(match,[['words','Tous les mots'],['phrase','Phrase entière']]);message.setAttribute('role','status');
+ let generation=0,controller=null,next=null,params=null;
+ const more=button('Résultats suivants',()=>search(true));more.hidden=true;
+ const start=button('Rechercher dans les fichiers',()=>search(false),'primary');
+ async function search(append){
+  if(run!==sequence)return;
+  if(!append){controller?.abort();controller=new AbortController();params={q:q.value.trim(),format:format.value,match:match.value};next=0;results.replaceChildren();more.hidden=true;}
+  if(next===null||!params?.q){message.textContent='Saisis un mot ou une phrase.';return;}
+  const token=++generation;start.disabled=true;more.disabled=true;message.textContent='Recherche…';
+  try{const data=await api('document-search?'+new URLSearchParams({...params,offset:next}),'GET',undefined,controller.signal);if(run!==sequence||token!==generation)return;
+   for(const hit of data.results){const card=make('div',undefined,'document-result');card.append(make('strong',hit.title),make('small',hit.filename),make('p',hit.excerpt),relatedButton(hit.id,'Ouvrir la fiche et le lecteur'));results.append(card);}
+   next=data.next_offset;more.hidden=next===null;message.textContent=data.results.length?'Extraits du texte indexé, à vérifier.':'Aucun résultat dans les fichiers indexés.';
+  }catch(e){if(run===sequence&&token===generation&&e.name!=='AbortError')message.textContent=e.message;}finally{if(token===generation){start.disabled=false;more.disabled=false;}}
+ }
+ root.append(q,match,format,start,message,results,more);
+}
+function renderDocumentReader(root,n,f,run){
+ const area=make('div',undefined,'panel document-reader'),message=make('p'),section=make('select'),text=make('pre',undefined,'document-text'),q=make('input'),match=make('select'),hits=make('div');
+ message.setAttribute('role','status');section.setAttribute('aria-label','Section indexée');q.setAttribute('aria-label','Rechercher dans ce document');q.placeholder='Mot ou phrase';q.maxLength=200;match.setAttribute('aria-label','Mode de recherche');appendOptions(match,[['words','Tous les mots'],['phrase','Phrase entière']]);
+ let revision=f.analysis_revision,currentSection=0,offset=0,next=null,generation=0,searchGeneration=0,ready=false;
+ const prev=button('Précédent',()=>read(currentSection,Math.max(0,offset-1800)));prev.disabled=true;
+ const more=button('Suivant',()=>read(currentSection,next));more.disabled=true;
+ const label=s=>s.page?'Page '+s.page+' (repère)':'Texte indexé';
+ async function read(i=0,at=0){
+  if(run!==editorSequence||at===null)return;const token=++generation;prev.disabled=more.disabled=true;message.textContent='Chargement…';
+  try{const r=await api('nodes/'+n.id+'/file-reader?'+new URLSearchParams({section:i,offset:at,revision,limit:1800}));if(run!==editorSequence||token!==generation)return;
+   if(!ready){appendOptions(section,r.sections.map(s=>[String(s.section),label(s)]));ready=true;}
+   section.value=String(i);currentSection=i;offset=at;next=r.next_offset;text.textContent=r.text||'Aucun texte dans cette section.';message.textContent=label(r)+' · '+(r.text?'caractères '+(at+1)+' à '+(at+Array.from(r.text).length):'aucun texte')+' · révision '+r.revision;prev.disabled=offset===0;more.disabled=next===null;
+  }catch(e){if(run===editorSequence&&token===generation)message.textContent=e.message;}
+ }
+ section.onchange=()=>read(Number(section.value),0);
+ const open=button('Lire le texte indexé',()=>read(0,0),'primary');
+ const find=button('Chercher dans ce document',async()=>{if(!q.value.trim())return message.textContent='Saisis un mot ou une phrase.';const token=++searchGeneration;find.disabled=true;hits.replaceChildren();
+  try{const r=await api('nodes/'+n.id+'/file-passages?'+new URLSearchParams({q:q.value.trim(),match:match.value,limit:15}));if(run!==editorSequence||token!==searchGeneration)return;
+   if(r.revision!==revision){hits.append(make('p','Index modifié, recharge la fiche.'));return;}
+   for(const h of r.results){const row=make('div',undefined,'document-result');row.append(make('strong',label(h)),make('p',h.excerpt),button('Lire ce passage',()=>read(h.section,h.offset)));hits.append(row);}
+   if(!r.results.length)hits.append(make('p','Aucun passage correspondant.'));if(r.next_offset!==null)hits.append(make('p','Autres sections correspondantes : sélectionne une section dans le lecteur.'));
+  }catch(e){if(run===editorSequence&&token===searchGeneration)hits.append(make('p',e.message));}finally{if(token===searchGeneration)find.disabled=false;}
+ });
+ area.append(make('h3','Lecteur documentaire'),make('p','Repères de pages issus du texte confirmé, non certifiés.'),open,section,message,text,prev,more,q,match,find,hits);root.append(area);
+}
 async function renderDocument(n,run){
  const root=$('document-file');root.hidden=false;root.replaceChildren(make('h2','Fichier joint'));
  let info;try{info=await api('nodes/'+n.id+'/file');}catch(e){if(run===editorSequence)root.append(make('p',e.message));return;}
@@ -321,7 +365,7 @@ async function renderDocument(n,run){
   area.append(make('h3','Extraction de texte'),make('p','Traitement sur cet appareil, sans service externe. Jusqu’à 15 pages et 5 pages OCR, 50 000 caractères. Une image animée est traitée sur une seule image.'),lang,options,analyze,cancel,status,previewArea);root.append(area);
  }
  if(f.indexed_chars){const digest=make('div');const show=button('Aperçu intelligent',async()=>{show.disabled=true;try{const d=await api('nodes/'+n.id+'/file-digest');if(run!==editorSequence)return;digest.replaceChildren(make('p','Extraits et mots fréquents (non génératifs).'),...d.excerpts.map(x=>make('p',(x.page?'Page '+x.page+' — ':'')+x.text)),make('p',d.keywords.map(x=>x.term+' ('+x.count+')').join(' · ')));}catch(e){if(run===editorSequence)digest.textContent=e.message;}finally{show.disabled=false;}});root.append(show,digest);}
- if(f.text_excerpt){const details=make('details');details.append(make('summary','Texte indexé (aperçu)'),make('pre',f.text_excerpt,'document-text'));root.append(details);}
+ if(f.indexed_chars&&n.status!=='archived')renderDocumentReader(root,n,f,run);
  for(const d of info.duplicates)root.append(relatedButton(d.node_id,'Fichier identique : '+d.title));
  }else if(writable()){const input=make('input');input.type='file';input.accept='.pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv,.json';input.setAttribute('aria-label','Sélectionner un fichier');const choose=button('Joindre le fichier',async()=>{const f=input.files?.[0];if(!f)return $('editor-error').textContent='Sélectionne un fichier.';if(editorDirty)return $('editor-error').textContent='Enregistre les modifications de la fiche avant de joindre un fichier.';if(f.size>524288||!f.size)return $('editor-error').textContent='Fichier limité à 512 Kio, non vide.';choose.disabled=true;input.disabled=true;try{const bytes=new Uint8Array(await f.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));await api('nodes/'+n.id+'/file','POST',{filename:f.name,data_base64:btoa(binary)});if(run!==editorSequence)return;await renderDocument(n,run);$('editor-error').textContent='';}catch(e){if(run===editorSequence)$('editor-error').textContent=e.message;}finally{choose.disabled=false;input.disabled=false;}},'primary');root.append(make('p','Un fichier par fiche, 512 Kio maximum. Pour une nouvelle version, crée une nouvelle fiche.'),input,choose);}else root.append(make('p','Aucun fichier joint.'));
 }

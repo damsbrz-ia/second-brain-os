@@ -214,3 +214,10 @@ dialog,.dialog-header,.dialog-actions{background:#17191e}
 /* V0.18: choice of lexical or local concept search, within existing responsive filters. */
 .toolbar:not(.filters-open) #search-mode{display:none}
 .toolbar.filters-open #search-mode{grid-column:1/-1;grid-row:5}
+/* V0.20 private document search/reader */
+.document-results,.document-reader{display:grid;gap:.65rem;min-width:0}
+.document-result{padding:.8rem;border:1px solid var(--border,#343438);border-radius:12px;overflow-wrap:anywhere;min-width:0}
+.document-result p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.45rem 0}
+.document-result small{display:block;color:var(--muted,#aaa)}
+.document-reader input,.document-reader select{width:100%;min-width:0}
+.document-reader .document-text{max-height:23rem;min-height:3rem;margin:0}

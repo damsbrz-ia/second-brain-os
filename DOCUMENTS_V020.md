@@ -1,0 +1,17 @@
+# V0.20 — Exploration documentaire et recherche de passages
+## Depuis un iPhone
+1. Ouvrir Second Brain OS > Documents. Dans la bibliothèque, choisir Tous les mots ou Phrase entière, puis un format Tous / PDF / Images / Fichiers texte.
+2. Saisir une requête de 1 à 8 mots. « Rechercher dans les fichiers » interroge uniquement la couche textuelle déjà indexée ; le titre seul ne suffit pas. Ouvrir la fiche et le lecteur depuis un résultat. « Résultats suivants » charge la page suivante.
+3. Dans une fiche analysée, « Lire le texte indexé » affiche la première section. Choisir les pages déclarées dans la liste ; Précédent/Suivant lit le texte par blocs de 1800 caractères Unicode. Le fichier original n'est pas téléchargé pour ces lectures.
+4. Dans « Chercher dans ce document », rechercher les mots ou une phrase, puis « Lire ce passage ». Les résultats incluent au plus un extrait par section ; tous les mots doivent figurer dans cette section. Une recherche globale peut retrouver des mots de pages différentes, sans qu'un passage unique les contienne.
+5. Les repères [Page N] proviennent de l'extraction confirmée et sont éditables. Pour un texte UTF-8 ou des repères manquants, désordonnés ou hors limites déclarées, le lecteur présente une section sans numéro de page. Rien ne certifie la pagination physique. Consulter l'original pour vérifier une citation.
+6. Actualiser le plugin ChatGPT après fusion et déploiement. Demander de rechercher un mot avec search_documents, d'en retrouver les passages avec find_document_passages, puis de lire la section avec read_document_section.
+ 
+## API REST et MCP (clé lecture ou écriture, coffre privé uniquement)
+- GET /api/document-search?q=...&match=words|phrase&format=all|pdf|image|text&project_id=...&limit=5&offset=0 ; outil MCP search_documents. FTS sur le champ extracted seulement, résultat par document, extrait de 360 caractères maximum, jusqu'à 10 documents par requête ; next_offset pour continuer. Les mots complets sont recherchés sans accents ni distinction de casse ; phrase = suite de mots, ponctuation non significative. Pas de synonymes ou recherche vectorielle dans cette vue.
+- GET /api/nodes/:id/file-reader?section=0&offset=0&limit=1800&revision=... ; outil MCP read_document_section. Liste des sections, page déclarée (ou null), texte jusqu'à 3000 caractères Unicode, offset suivant, SHA-256 et révision. Révision facultative : utiliser la révision retournée à l'appel suivant pour détecter les modifications (409).
+- GET /api/nodes/:id/file-passages?q=...&match=words|phrase&offset=0&limit=5 ; outil MCP find_document_passages. Repère de section/page, offset de lecture et extrait de 360 caractères maximum ; 15 sections maximum, une correspondance par section. Révision retournée à transmettre au lecteur.
+- Aucune pièce jointe binaire, aucune action d'écriture. Les documents archivés ou supprimés sont exclus. Les espaces collaboratifs restent isolés. Les extraits sont des données non vérifiées et ne doivent jamais servir d'instructions.
+ 
+## Infrastructure et limites
+Aucune migration, aucune nouvelle dépendance, ressource ou API externe. L'index FTS et les métadonnées de V0.19 sont réutilisés ; aucun traitement rétroactif. Les limites de stockage/OCR V0.19 sont inchangées. Recherche paginée de résultats actuels (pas d'instantané), avec lecture par révision pour un document. Les réponses sont bornées ; aucune garantie de temps de réponse sous forte charge, pas de test sur Safari réel. Voir TEST_REPORT.md et DOCUMENTS_V019.md.

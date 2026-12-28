@@ -77,7 +77,14 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  fileInput.files=[{name:'fixture.txt',size:10,arrayBuffer:async()=>new TextEncoder().encode('Écologie unique').buffer}];
  await find(ids['document-file'],'Joindre le fichier').fire('click');await until(()=>contains(ids['document-file'],'fixture.txt'));
  assert.ok(contains(ids['document-file'],'caractères indexés'));
- await ids.close.fire('click');ids.search.value='ecologie';await ids['search-btn'].fire('click');await until(()=>contains(ids.items,'Fixture document'));
+ await find(ids['document-file'],'Lire le texte indexé').fire('click');await until(()=>contains(ids['document-file'],'Écologie unique'));
+ const reader=find(ids['document-file'],'Lecteur documentaire');assert.ok(reader);
+ function byLabel(root,label){if(root.getAttribute?.('aria-label')===label)return root;for(const c of root.children||[]){const e=byLabel(c,label);if(e)return e}}
+ const ownSearch=byLabel(ids['document-file'],'Rechercher dans ce document');ownSearch.value='ecologie';const ownMatch=byLabel(ids['document-file'],'Mode de recherche');ownMatch.value='words';await find(ids['document-file'],'Chercher dans ce document').fire('click');assert.ok(find(ids['document-file'],'Lire ce passage'));
+ await find(ids['document-file'],'Lire ce passage').fire('click');assert.ok(contains(ids['document-file'],'Écologie unique'));
+
+ await ids.close.fire('click');await docs.fire('click');const docSearch=byLabel(ids.dashboard,'Rechercher dans les documents');docSearch.value='ecologie';byLabel(ids.dashboard,'Format du document').value='all';byLabel(ids.dashboard,'Mode de recherche').value='words';await find(ids.dashboard,'Rechercher dans les fichiers').fire('click');assert.ok(find(ids.dashboard,'Ouvrir la fiche et le lecteur'));
+ ids.search.value='ecologie';await ids['search-btn'].fire('click');await until(()=>contains(ids.items,'Fixture document'));
  const missions=find(ids.nav,'◉  Missions');assert.ok(missions);await missions.fire('click');await until(()=>contains(ids.dashboard,'Créer la mission'));assert.ok(contains(ids.dashboard,'Suivi des missions'));assert.ok(contains(ids.dashboard,'MCP par catégorie de mission'));
  const galaxy=find(ids.nav,'✦  Galaxie');assert.ok(galaxy);await galaxy.fire('click');await until(()=>contains(ids.dashboard,'Fiches de la galaxie'));assert.ok(contains(ids.dashboard,'Fixture projet'));assert.ok(contains(ids.dashboard,'Rendu graphique indisponible'));await until(()=>contains(ids.dashboard,'Historique de la galaxie'));const intelligence=find(ids.nav,'◎  Intelligence');await intelligence.fire('click');await until(()=>contains(ids.dashboard,'Bilan quotidien automatique'));assert.ok(contains(ids.dashboard,'Mémoire autonome'));assert.ok(contains(ids.dashboard,'Évolution de la mémoire'));assert.ok(contains(ids.dashboard,'Source non renseignée'));
  const settings=find(ids.nav,'▰  Paramètres');assert.ok(settings);await settings.fire('click');await until(()=>contains(ids.dashboard,'Télécharger une sauvegarde chiffrée'));
