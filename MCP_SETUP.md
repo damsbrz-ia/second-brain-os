@@ -50,3 +50,6 @@ V0.11 : actualiser les outils après migration 0008. mission_context accepte max
 V0.12 : actualiser le plugin après migration 0009. Huit outils privés de missions et workflows, avec permissions lecture/écriture existantes. Voir [MISSIONS_V012.md](MISSIONS_V012.md) pour les paramètres, les rapports structurés et la validation explicite des propositions.
 
 V0.13 : actualiser le plugin après migration 0010. Quatre nouveaux outils en lecture seule, coffre privé uniquement : smart_prepare_mission, priority_board, memory_divergences, daily_digest. Les statistiques par mission restent des estimations. Voir INTELLIGENCE_GALAXY_V013.md.
+
+### V0.18
+`search_memory` propose `search_mode: "concepts"` (par défaut) ou `"lexical"`. `memory_review` expose les doublons stricts et les variantes. `mark_memory_reviewed` et `archive_memory_duplicate` exigent une permission d'écriture, des révisions actuelles et une confirmation explicite ; les invités n'y ont pas accès. Voir [MEMORY_V018.md](MEMORY_V018.md). Actualiser les outils après déploiement.

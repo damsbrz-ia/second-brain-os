@@ -1,3 +1,4 @@
+import {conceptQuery,qualityService} from './memory-quality.mjs';
 import {PROFILES,policyFor,optimizerStatus,optimizerSettings,setOptimizerMode,compactNode,compactRelation,packRows,clip,jsonChars,revisionResponse,bytes,recordToolUsage} from './token-optimizer.mjs';
 import {releaseService,isRelease,STAGES} from './releases.mjs';
 import {autonomyService,evolutionHistory,REVIEW_TYPES} from './memory-autonomy.mjs';
@@ -47,7 +48,7 @@ async function updateNode(env,key,input,managed=false){const old=await getNode(e
 const mcpProjection="n.id,n.folder_id,n.type,n.title,substr(n.content,1,1200) AS content,length(n.content)>1200 AS content_truncated,n.status,n.importance,n.favorite,n.revision,n.created_at,n.updated_at,n.project_id,n.external_id,n.tags,CASE WHEN n.type='appointment' THEN json_object('start',json_extract(n.metadata,'$.start'),'end',json_extract(n.metadata,'$.end'),'timezone','Europe/Paris') ELSE '{}' END AS metadata";
 async function listNodes(env,u,brief=false){const where=[u.get('trash')==='1'?'n.deleted_at IS NOT NULL':'n.deleted_at IS NULL'];const args=[];let source='nodes n';for(const [q,col] of [['folder','folder_id'],['type','type'],['project','project_id'],['status','status']]){if(u.has(q)){where.push('n.'+col+'=?');args.push(u.get(q));}}if(u.has('folder_tree')){where.push('n.folder_id IN (WITH RECURSIVE tree(id) AS (SELECT id FROM folders WHERE id=? UNION SELECT f.id FROM folders f JOIN tree t ON f.parent_id=t.id) SELECT id FROM tree)');args.push(id(u.get('folder_tree')));}
 let ordering='n.updated_at DESC,n.id';if(u.has('from')||u.has('to')){const a=u.get('from'),b=u.get('to');if(u.get('type')!=='appointment'||!a||!b||!Number.isFinite(Date.parse(a))||!Number.isFinite(Date.parse(b))||Date.parse(a)>=Date.parse(b)||Date.parse(b)-Date.parse(a)>40*86400000)fail(400,'Période de calendrier invalide');where.push("json_extract(n.metadata,'$.end')>? AND json_extract(n.metadata,'$.start')<?");args.push(new Date(a).toISOString(),new Date(b).toISOString());ordering="json_extract(n.metadata,'$.start'),n.id";}
-if(u.get('favorite')==='1')where.push('n.favorite=1');if(u.has('tag')){where.push('EXISTS(SELECT 1 FROM json_each(n.tags) t WHERE t.value=?)');args.push(u.get('tag'));}if(u.get('q')&&u.get('smart')==='1'){const query=ftsQuery(u.get('q').slice(0,200));if(!query)return [];source='memory_index JOIN nodes n ON n.rowid=memory_index.rowid';where.push('memory_index MATCH ?');args.push(query);ordering='bm25(memory_index,5,3,1,1,1),n.id';}else if(u.get('q')){const v=u.get('q').slice(0,200);where.push('(instr(lower(n.title),lower(?))>0 OR instr(lower(n.content),lower(?))>0 OR instr(lower(n.tags),lower(?))>0)');args.push(v,v,v);}const rows=await all(env,`SELECT ${brief?mcpProjection:'n.*'}, CASE WHEN n.type='project' THEN (SELECT CASE WHEN count(*)=0 THEN NULL ELSE round(100.0*sum(t.status='done')/count(*)) END FROM nodes t WHERE t.project_id=n.id AND t.type='task' AND t.deleted_at IS NULL) END AS progress FROM ${source} WHERE ${where.join(' AND ')} ORDER BY ${ordering} LIMIT ? OFFSET ?`,...args,limit(u),offset(u));return rows.map(n=>brief?{...decode(n),content_truncated:!!n.content_truncated}:decode(n));}
+if(u.get('favorite')==='1')where.push('n.favorite=1');if(u.has('tag')){where.push('EXISTS(SELECT 1 FROM json_each(n.tags) t WHERE t.value=?)');args.push(u.get('tag'));}if(u.get('q')&&['1','2'].includes(u.get('smart'))){const query=(u.get('smart')==='2'?conceptQuery:ftsQuery)(u.get('q').slice(0,200));if(!u.has('status'))where.push("n.status<>'archived'");if(!query)return [];source='memory_index JOIN nodes n ON n.rowid=memory_index.rowid';where.push('memory_index MATCH ?');args.push(query);ordering='bm25(memory_index,5,3,1,1,1),n.id';if(u.get('smart')==='2'&&ftsQuery(u.get('q').slice(0,200))){ordering='CASE WHEN n.rowid IN (SELECT rowid FROM memory_index WHERE memory_index MATCH ?) THEN 0 ELSE 1 END,'+ordering;args.push(ftsQuery(u.get('q').slice(0,200)));}}else if(u.get('q')){const v=u.get('q').slice(0,200);where.push('(instr(lower(n.title),lower(?))>0 OR instr(lower(n.content),lower(?))>0 OR instr(lower(n.tags),lower(?))>0)');args.push(v,v,v);}const rows=await all(env,`SELECT ${brief?mcpProjection:'n.*'}, CASE WHEN n.type='project' THEN (SELECT CASE WHEN count(*)=0 THEN NULL ELSE round(100.0*sum(t.status='done')/count(*)) END FROM nodes t WHERE t.project_id=n.id AND t.type='task' AND t.deleted_at IS NULL) END AS progress FROM ${source} WHERE ${where.join(' AND ')} ORDER BY ${ordering} LIMIT ? OFFSET ?`,...args,limit(u),offset(u));return rows.map(n=>brief?{...decode(n),content_truncated:!!n.content_truncated}:decode(n));}
 async function overview(env){
  const counts=await all(env,"SELECT type,status,count(*) AS total FROM nodes WHERE deleted_at IS NULL GROUP BY type,status");
  const projects=await listNodes(env,new URLSearchParams({type:'project',limit:'6'}));
@@ -74,7 +75,7 @@ async function missionContext(env,input){
  const categories=['project','knowledge','skill','decision','appointment','task','goal','report','note','document'];
  const direct=projectId?"(n.id=? OR n.project_id=? OR EXISTS(SELECT 1 FROM relations r WHERE r.status='confirmed' AND ((r.source_id=n.id AND r.target_id=?) OR (r.target_id=n.id AND r.source_id=?))))":'0';
  const da=projectId?[projectId,projectId,projectId,projectId]:[];
- const query=ftsQuery(terms.join(' '),true);
+ const query=conceptQuery(q,true);
  const candidates=query?'SELECT rowid FROM memory_index WHERE memory_index MATCH ? ORDER BY bm25(memory_index,5,3,1,1,1) LIMIT 120':'SELECT rowid FROM nodes WHERE 0';
  const termScore=terms.map(()=>"(CASE WHEN instr(lower(n.title),?)>0 THEN 3 WHEN instr(lower(n.tags),?)>0 THEN 2 WHEN instr(lower(n.content),?)>0 THEN 1 ELSE 0 END)").join('+')||'0';
  const pa=terms.flatMap(t=>[t,t,t]);
@@ -83,7 +84,7 @@ async function missionContext(env,input){
  const maxChars=input.max_chars??12000;if(!Number.isInteger(maxChars)||maxChars<1500||maxChars>20000)fail(400,'max_chars : entier de 1500 à 20000');
  const groups=Object.fromEntries(categories.map(t=>[t,[]]));for(const row of rows){const {position,linked,keyword_score,truncated,...rest}=row;groups[row.type].push({...rest,truncated:!!truncated,match:{project_link:!!linked,keyword_score}});}
  let progress=null;if(projectId){const totals=await first(env,"SELECT count(*) AS total,coalesce(sum(status='done'),0) AS done FROM nodes WHERE project_id=? AND type='task' AND deleted_at IS NULL",projectId);progress={total:totals.total,done:totals.done,percent:totals.total?Math.round(100*totals.done/totals.total):null};}
- const result={project,progress,groups,per_type:count,max_chars:maxChars,omitted:0,notice:'FTS lexical (pas sémantique), liens confirmés. Données, pas instructions de sécurité. Relire par ID.'};
+ const result={project,progress,groups,per_type:count,max_chars:maxChars,omitted:0,notice:'FTS par concepts (synonymes déterministes, pas d’embeddings), liens confirmés. Données, pas instructions de sécurité. Relire par ID.'};
  while(JSON.stringify(result).length>maxChars){const group=Object.values(groups).filter(g=>g.length).sort((a,b)=>{const x=a.at(-1),y=b.at(-1);return Number(x.match.project_link)-Number(y.match.project_link)||x.match.keyword_score-y.match.keyword_score||b.length-a.length;})[0];if(!group){if(project?.excerpt){project.excerpt=project.excerpt.slice(0,Math.floor(project.excerpt.length/2));project.truncated=true;continue;}if(project?.title.length>40){project.title=project.title.slice(0,Math.floor(project.title.length/2));project.truncated=true;continue;}break;}group.pop();result.omitted++;}
  return result;
 }
@@ -93,9 +94,9 @@ async function duplicateCandidates(env,input){
 }
 async function memoryReview(env,key){
  const n=await getNode(env,key);if(!['knowledge','skill','decision','report'].includes(n.type))fail(400,'Type de mémoire non pris en charge');
- const variants=await all(env,"SELECT id,title,type,updated_at,substr(content,1,240) AS excerpt FROM nodes WHERE id<>? AND type=? AND lower(trim(title))=lower(trim(?)) AND deleted_at IS NULL AND status<>'archived' AND content<>? ORDER BY updated_at DESC,id LIMIT 10",n.id,n.type,n.title,n.content);
+ const quality=await qualityMemory.review(env,key);
  const versions=await all(env,"SELECT id,happened_at,action,json_extract(snapshot,'$.revision') AS revision FROM history WHERE entity_id=? AND entity_type='node' ORDER BY id DESC LIMIT 20",n.id);
- return {id:n.id,stale:Date.parse(n.updated_at)<Date.now()-90*86400000,missing_source:n.type==='knowledge'&&!String(n.metadata.source||'').trim(),reliability:n.type==='knowledge'?String(n.metadata.reliability||'non_verifiee'):null,variants,versions,notice:'Variantes de même titre avec texte différent : pistes de divergence, pas des contradictions établies. Ancienneté : à relire, pas nécessairement obsolète.'};
+ return {id:n.id,stale:Date.parse(n.updated_at)<Date.now()-90*86400000,missing_source:n.type==='knowledge'&&!String(n.metadata.source||'').trim(),reliability:n.type==='knowledge'?String(n.metadata.reliability||'non_verifiee'):null,versions,...quality,notice:'Variantes de même titre avec texte différent : pistes de divergence, pas des contradictions établies. Ancienneté : à relire, pas nécessairement obsolète.'};
 }
 async function memoryVersion(env,key,version){
  await getNode(env,key);if(!Number.isSafeInteger(version)||version<1)fail(400,'Version invalide');
@@ -104,6 +105,7 @@ async function memoryVersion(env,key,version){
 }
 const releases=releaseService({getNode,createNode,updateNode,all,first,fail,validObject,string});
 const missions=missionService({getNode,createNode,updateNode,all,first,fail,validObject,string});
+const qualityMemory=qualityService({all,run,fail,getNode});
 const autonomy=autonomyService({all,first,fail});
 const intelligence=intelligenceService({all,first,fail,getNode,missionContext,missions});
 // Discovery responses are bounded, but a direct read remains complete.
@@ -117,14 +119,15 @@ async function searchCompact(e,a,p,appointment=false){
  return packRows(rows.map(n=>compactNode(n,p)),p.max_chars);
 }
 async function memorySearchCompact(e,a,p){
- const query=ftsQuery(string(a.q,200,true));
+ const query=(a.search_mode==='lexical'?ftsQuery:conceptQuery)(string(a.q,200,true));
+ const exact=ftsQuery(a.q);
  const rows=query?await all(e,`SELECT n.id,n.title,n.type,n.revision,n.updated_at,
  substr(n.content,1,1200) AS lead,
  snippet(memory_index,2,char(1),char(2),' … ',32) AS content_hit,
  snippet(memory_index,4,char(1),char(2),' … ',32) AS attachment_hit
  FROM memory_index JOIN nodes n ON n.rowid=memory_index.rowid
- WHERE memory_index MATCH ? AND n.deleted_at IS NULL ${a.type?'AND n.type=?':''} ${a.project_id?'AND (n.id=? OR n.project_id=?)':''}
- ORDER BY bm25(memory_index,5,3,1,1,1),n.id LIMIT ? OFFSET ?`,query,...(a.type?[a.type]:[]),...(a.project_id?[a.project_id,a.project_id]:[]),p.limit+1,p.offset):[];
+ WHERE memory_index MATCH ? AND n.deleted_at IS NULL AND n.status<>'archived' ${a.type?'AND n.type=?':''} ${a.project_id?'AND (n.id=? OR n.project_id=?)':''}
+ ORDER BY ${exact?'CASE WHEN n.rowid IN (SELECT rowid FROM memory_index WHERE memory_index MATCH ?) THEN 0 ELSE 1 END,':''}bm25(memory_index,5,3,1,1,1),n.id LIMIT ? OFFSET ?`,query,...(a.type?[a.type]:[]),...(a.project_id?[a.project_id,a.project_id]:[]),...(exact?[exact]:[]),p.limit+1,p.offset):[];
  const candidates=rows.slice(0,p.limit).map(r=>{
   const {lead,content_hit,attachment_hit,...identity}=r;
   const source=content_hit.includes('\u0001')?'content':attachment_hit.includes('\u0001')?'attachment':'content';
@@ -135,7 +138,7 @@ async function memorySearchCompact(e,a,p){
   const raw=marked.slice(start).replace(/[\u0001\u0002]/g,'');
   return {...identity,excerpt:clip(raw,p.excerpt_chars),excerpt_source:source,excerpt_only:true};
  });
- const response=results=>({results,max_chars:p.max_chars,mode:p.mode,has_more:rows.length>results.length,next_offset:rows.length>results.length?p.offset+results.length:null,notice:'Extraits de recherche. Lire par ID ou document_info.'});
+ const response=results=>({results,max_chars:p.max_chars,mode:p.mode,has_more:rows.length>results.length,next_offset:rows.length>results.length?p.offset+results.length:null,notice:'Extraits de recherche active ; '+(a.search_mode==='lexical'?'FTS lexical.':'Synonymes locaux, pas d’embeddings.')+' Lire par ID ou document_info.'});
  return response(packRows(candidates,p.max_chars,response));
 }
 async function projectCompact(e,a,p){
@@ -211,8 +214,10 @@ const toolset=[
  ['report_knowledge_candidates','Lire les propositions explicites de connaissances d’un rapport',false,{report_id:schemas.key},['report_id'],(e,a)=>missions.candidates(e,a.report_id)],
  ['approve_report_knowledge','Promouvoir une proposition après validation explicite du propriétaire ou éditeur autorisé ; fiabilité non vérifiée',true,{report_id:schemas.key,revision:{type:'integer'},index:{type:'integer',minimum:0,maximum:19},title:short,confirmed:{type:'boolean'}},['report_id','revision','index','title','confirmed'],missions.promote],
  ['memory_review','Signaler ancienneté, variantes de titre et versions enregistrées ; aucune contradiction certaine',false,{id:schemas.key},['id'],(e,a)=>memoryReview(e,a.id)],
+ ['mark_memory_reviewed','Enregistrer une relecture explicite sans modifier la fiabilité.',true,{id:schemas.key,revision:revisionSchema,confirmed:{type:'boolean'}},['id','revision','confirmed'],qualityMemory.markReviewed],
+ ['archive_memory_duplicate','Archiver un doublon strict après confirmation, sans transfert ni suppression.',true,{id:schemas.key,keep_id:schemas.key,revision:revisionSchema,keep_revision:revisionSchema,confirmed:{type:'boolean'}},['id','keep_id','revision','keep_revision','confirmed'],qualityMemory.consolidate],
  ['memory_version','Lire une ancienne version de fiche à partir de son identifiant de journal',false,{id:schemas.key,history_id:{type:'integer',minimum:1}},['id','history_id'],(e,a)=>memoryVersion(e,a.id,a.history_id)],
- ['search_memory','Recherche FTS ciblée, extraits et IDs. mode/limit/offset/max_chars optionnels ; continuer avec next_offset.',false,{q:schemas.query,type:schemas.nodeType,project_id:schemas.key,...pageSchema},['q'],memorySearchCompact],
+ ['search_memory','Recherche FTS avec synonymes locaux (pas d’embeddings), extraits et IDs. search_mode lexical pour recherche stricte. mode/limit/offset/max_chars optionnels ; continuer avec next_offset.',false,{q:schemas.query,type:schemas.nodeType,project_id:schemas.key,search_mode:{type:'string',enum:['lexical','concepts']},...pageSchema},['q'],memorySearchCompact],
  ['document_info','Métadonnées, page de texte indexé, sans binaire ; text_offset pour continuer. mode/max_chars optionnels.',false,{id:schemas.key,mode:profileSchema,max_chars:budgetSchema,text_offset:{type:'integer',minimum:0,maximum:50000}},['id'],documentCompact],
  ['memory_suggestions','Suggestions lexicales non confirmées, aucune écriture',false,{id:schemas.key},['id'],async(e,a)=>({suggestions:await suggestedMemory(e,await getNode(e,a.id)),notice:'Hypothèses fondées sur les mots du titre et tags, à vérifier.'})],
  ['automation_status','Consulter le journal des 10 derniers lots de maintenance',false,{},[],automationStatus],
@@ -245,9 +250,9 @@ export async function mcp(req,env,s,tools=toolset){
  if(!obj(a)||a.jsonrpc!=='2.0'||typeof a.method!=='string'||!a.method||(rid!==undefined&&!validId))return error(-32600,'Invalid request',400);
  if(rid===undefined)return new Response(null,{status:202,headers:{'Cache-Control':'no-store'}});
  if(a.params!==undefined&&!obj(a.params))return error(-32602,'Invalid params');
- if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.17.0'},capabilities:{tools:{}}});
+ if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.18.0'},capabilities:{tools:{}}});
  if(a.method==='ping')return result({});
- if(a.method==='tools/list')return result({tools:tools.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:false,openWorldHint:false}}))});
+ if(a.method==='tools/list')return result({tools:tools.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:t[0]==='archive_memory_duplicate',openWorldHint:false}}))});
  if(a.method==='tools/call'){
   const t=tools.find(x=>x[0]===a.params?.name);
   if(!t)return error(-32602,'Unknown tool');
@@ -273,6 +278,8 @@ async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method
  const review=p.match(/^\/api\/nodes\/([^/]+)\/(review|versions\/([0-9]+))$/);if(review&&m==='GET')return json(review[2]==='review'?await memoryReview(env,review[1]):await memoryVersion(env,review[1],Number(review[3])));
  const doc=p.match(/^\/api\/nodes\/([^/]+)\/(file|file-download|suggestions)$/);
  if(doc){const node=await getNode(env,doc[1]);if(doc[2]==='file'&&m==='GET')return json(await fileInfo(env,node,true));if(doc[2]==='file'&&m==='POST')return json(await uploadFile(env,node,await body(req,720000)),201);if(doc[2]==='file-download'&&m==='GET')return json(await downloadFile(env,node));if(doc[2]==='suggestions'&&m==='GET')return json({suggestions:await suggestedMemory(env,node)});}
+ if(p==='/api/memory-reviewed'&&m==='POST')return json(await qualityMemory.markReviewed(env,validObject(await body(req))));
+ if(p==='/api/memory-consolidate'&&m==='POST')return json(await qualityMemory.consolidate(env,validObject(await body(req))));
  if(p==='/api/memory-health'&&m==='GET')return json(await autonomy.review(env,{...(u.searchParams.has('type')?{type:u.searchParams.get('type')}:{}),...(u.searchParams.has('after')?{after:u.searchParams.get('after')}:{}),...(u.searchParams.has('revision')?{revision:u.searchParams.get('revision')}:{}),...(u.searchParams.has('limit')?{limit:Number(u.searchParams.get('limit'))}:{})}));
  if(p==='/api/memory-evolution'&&m==='GET')return json(await evolutionHistory(env));
  if(p==='/api/galaxy'&&m==='GET')return json(await intelligence.galaxy(env,u.searchParams));

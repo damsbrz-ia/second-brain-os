@@ -210,3 +210,7 @@ dialog,.dialog-header,.dialog-actions{background:#17191e}
 .galaxy-canvas.neural-map{background:#20212f}
 .boot-screen{background:#151622}
 #boot-canvas{background:#151622}
+
+/* V0.18: choice of lexical or local concept search, within existing responsive filters. */
+.toolbar:not(.filters-open) #search-mode{display:none}
+.toolbar.filters-open #search-mode{grid-column:1/-1;grid-row:5}
