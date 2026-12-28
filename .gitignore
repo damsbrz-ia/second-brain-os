@@ -12,3 +12,5 @@ second-brain-backup*.sql
 second-brain-export*.json
 
 *.sbspace
+
+public/vendor/

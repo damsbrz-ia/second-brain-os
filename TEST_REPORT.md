@@ -88,3 +88,9 @@ Le test OAuth local utilise Miniflare et le bundle Wrangler dry-run ; statut dé
 - `npm run test:oauth` : réussi (suite bout en bout locale, y compris D1 réel local, recherche par concepts, relecture, archivage, isolation invitée et refus écriture OAuth lecture seule). Premier essai de l'extension : jeton de test révoqué par l'autorisation suivante ; scénario corrigé en renouvelant les grants, puis suite intégrale réussie.
 - Bundle Wrangler dry-run : 412,01 Kio environ avant compression ; aucun déploiement.
 - À confirmer : quotas Cloudflare, déploiement distant, actualisation des outils ChatGPT et Safari iPhone réels.
+
+## V0.19 — 28 décembre 2026
+- npm test : 71/71, FTS accentué, réindexation, refus lecture et absence de clé, empreinte/révision/confirmation, digest MCP, sauvegarde et restauration v4 ancienne/nouvelle.
+- Browser : scripts/test-documents-browser.py, Chromium headless (viewport 390×844) : PDF natif, PNG OCR français et PDF scanné OCR français, aucun appel réseau externe. Fixtures synthétiques créées uniquement en mémoire. Ce n'est pas Safari iOS.
+- npm run test:oauth : Wrangler dry-run, migration et D1 local, scénario OAuth local. Production non testée.
+- Revoir le journal Cloudflare 0013 et actualiser les outils ChatGPT ; tester un vrai PDF et scan sur iPhone, puis recherche MCP. Pas de test des documents personnels, des manuscrits ou du plafond de performance iOS.

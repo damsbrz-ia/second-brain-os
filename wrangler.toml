@@ -26,3 +26,6 @@ id = "aed679d3e7c148cfa13e3e0d974d655b"
 
 [triggers]
 crons = ["7 * * * *"]
+
+[build]
+command = "node scripts/build-doc-vendor.mjs"

@@ -32,6 +32,7 @@ try{
  for(const line of readFileSync(new URL('../migrations/0010_daily_digest.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  for(const line of readFileSync(new URL('../migrations/0011_memory_evolution.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  for(const line of readFileSync(new URL('../migrations/0012_token_optimizer.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
+ for(const line of readFileSync(new URL('../migrations/0013_document_analysis.sql',import.meta.url),'utf8').split('\n')){if(!line.trim()||line.trim().startsWith('--'))continue;if(!statement.trim()&&/^CREATE TRIGGER/i.test(line.trim()))trigger=true;statement+=line+'\n';if(trigger?line.trim()==='END;':line.trim().endsWith(';')){await db.prepare(statement.trim()).run();statement='';trigger=false;}}
  assert.equal((await req('/webhooks/github',{method:'POST'})).status,404);
  const md=await (await checkStatus(await req('/.well-known/oauth-authorization-server'),200,'AS metadata')).json();
  assert.equal(md.issuer,issuer);assert.equal(md.authorization_response_iss_parameter_supported,true);assert.ok(md.code_challenge_methods_supported.includes('S256'));assert.equal(md.registration_endpoint,issuer+'/oauth/register');
@@ -199,6 +200,16 @@ try{
  assert.ok(!(await missionCall('search_memory',{q:'sauvegarde'},memoryWrite2.access_token)).results.some(n=>n.id===mem1.id));
  assert.ok(!guestTools.some(t=>['mark_memory_reviewed','archive_memory_duplicate','memory_review'].includes(t.name)));
  console.log('PASS V0.18 local D1 concept search, duplicate archive, review, OAuth scopes and guest isolation');
+ const doc19Response=await req('/api/nodes',{method:'POST',headers:{Authorization:'Bearer '+OWNER,'Content-Type':'application/json'},body:JSON.stringify({type:'document',title:'Fixture PDF V019'})});assert.equal(doc19Response.status,201);const doc19=await doc19Response.json();
+ const doc19Path='/api/nodes/'+doc19.id+'/file',doc19Headers={Authorization:'Bearer '+OWNER,'Content-Type':'application/json'};
+ const attached19=await req(doc19Path,{method:'POST',headers:doc19Headers,body:JSON.stringify({filename:'test.pdf',data_base64:Buffer.from('%PDF-1.4\n%%EOF').toString('base64')})});assert.equal(attached19.status,201);const attachedFile=(await attached19.json()).file;
+ const a19={sha256:attachedFile.sha256,revision:0,confirmed:true,text:'[Page 1]\nSpectroscopie documentaire unique.',analysis:{method:'pdf-text',language:'fra',pages_total:1,pages_processed:1,ocr_pages:0,partial:false}};
+ const indexed19=await req(doc19Path+'-analysis',{method:'POST',headers:doc19Headers,body:JSON.stringify(a19)});assert.equal(indexed19.status,200);
+ const doc19Read=await grant(true,'brain:read');
+ assert.equal((await missionCall('document_digest',{id:doc19.id},doc19Read.access_token)).excerpts[0].page,1);
+ assert.ok((await missionCall('search_memory',{q:'spectroscopie'},doc19Read.access_token)).results.some(n=>n.id===doc19.id));
+ assert.ok(!guestTools.some(t=>t.name==='document_digest'));
+ console.log('PASS V0.19 local D1 confirmed index, FTS and OAuth document digest, guest isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
 
