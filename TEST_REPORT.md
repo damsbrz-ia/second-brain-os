@@ -81,3 +81,10 @@ Isoler un environnement de test, lancer tests CI et migrations, vérifier 401 sa
 
 ## V0.17 — correctif menu mobile (22 décembre 2026)
 55/55 Node réussis ; le harnais UI contrôle le bouton, aria-expanded, la mesure de l'en-tête et la fermeture du menu lors de la navigation. Vérification syntaxique JS OK. CSS : hauteur dynamique bornée, liste interne overflow-y:auto et min-height:0, toucher vertical natif, styles limités à 700 px. Ce contrôle n'est pas une simulation de défilement Safari. Chromium absent, test iPhone réel restant : ouvrir le menu, glisser jusqu'aux Paramètres, remonter puis ouvrir un dossier ; répéter avec la barre Safari visible/masquée. Aucune manipulation de production.
+
+## V0.18 — 28 décembre 2026
+`npm test` : 70/70 réussis, avec Worker + SQLite de test, dont les cas synonymes, expressions, priorité exacte, archives, budget MCP, injection, droits lecture/écriture, confirmation, révisions, conservation des liens, relecture, réactivation et parcours UI DOM simulé. Les 68 tests précédents restent couverts.
+Le test OAuth local utilise Miniflare et le bundle Wrangler dry-run ; statut détaillé ci-dessous. Le test UI est un DOM simulé et non Safari. Aucun test sur données personnelles ni mutation de la production.
+- `npm run test:oauth` : réussi (suite bout en bout locale, y compris D1 réel local, recherche par concepts, relecture, archivage, isolation invitée et refus écriture OAuth lecture seule). Premier essai de l'extension : jeton de test révoqué par l'autorisation suivante ; scénario corrigé en renouvelant les grants, puis suite intégrale réussie.
+- Bundle Wrangler dry-run : 412,01 Kio environ avant compression ; aucun déploiement.
+- À confirmer : quotas Cloudflare, déploiement distant, actualisation des outils ChatGPT et Safari iPhone réels.

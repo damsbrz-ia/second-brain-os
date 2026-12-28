@@ -42,3 +42,6 @@ Refonte graphique noir, graphite, blanc et accents orange, interface responsive 
 
 ### V0.17 — Progression attestée
 Feuille de route par projet, versions à trois étapes avec rapports justificatifs et historique, clôture explicite des tâches ordinaires. Le compteur global conserve le calcul à partir des tâches réelles ; aucun ancien rapport n'est automatiquement validé. Voir [RELEASES_V017.md](RELEASES_V017.md). Pas de migration.
+
+### V0.18 — Mémoire intelligente avancée
+Recherche FTS enrichie de synonymes locaux, relecture déclarée, comparaison et archivage contrôlé des doublons stricts. Voir [MEMORY_V018.md](MEMORY_V018.md). Aucun modèle distant ni nouvelle ressource Cloudflare.

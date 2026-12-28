@@ -182,6 +182,23 @@ try{
  assert.ok(!guestTools.some(t=>['release_board','create_release','validate_release_stage','release_history','project_progress_history','validate_roadmap_task'].includes(t.name)));
  const progressHistory=await missionCall('project_progress_history',{project_id:mp.id},releaseRead.access_token);assert.ok(progressHistory.events.length>0);
  console.log('PASS V0.17 OAuth D1 version, preuves, historique, lecture et isolation');
+ const memoryWrite=await grant(true);
+ const mem1=await missionCall('save_knowledge',{node:{title:'Test local backup',content:'Même texte'}},memoryWrite.access_token);
+ const mem2=await missionCall('save_knowledge',{node:{title:'Test local backup',content:'Même texte'}},memoryWrite.access_token);
+ const memoryRead=await grant(true,'brain:read');
+ const matches=await missionCall('search_memory',{q:'sauvegarde'},memoryRead.access_token);
+ assert.ok(matches.results.some(n=>n.id===mem1.id));
+ const quality=await missionCall('memory_review',{id:mem1.id},memoryRead.access_token);
+ assert.ok(quality.duplicates.some(n=>n.id===mem2.id));
+ const reviewArgs={id:mem1.id,revision:mem1.revision,confirmed:true};
+ assert.ok((await (await rpc('tools/call',{name:'mark_memory_reviewed',arguments:reviewArgs},memoryRead.access_token)).json()).error);
+ const memoryWrite2=await grant(true);
+ const reviewed=await missionCall('mark_memory_reviewed',reviewArgs,memoryWrite2.access_token);
+ const consolidated=await missionCall('archive_memory_duplicate',{id:mem1.id,revision:reviewed.revision,keep_id:mem2.id,keep_revision:mem2.revision,confirmed:true},memoryWrite2.access_token);
+ assert.equal(consolidated.status,'archived');
+ assert.ok(!(await missionCall('search_memory',{q:'sauvegarde'},memoryWrite2.access_token)).results.some(n=>n.id===mem1.id));
+ assert.ok(!guestTools.some(t=>['mark_memory_reviewed','archive_memory_duplicate','memory_review'].includes(t.name)));
+ console.log('PASS V0.18 local D1 concept search, duplicate archive, review, OAuth scopes and guest isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
 

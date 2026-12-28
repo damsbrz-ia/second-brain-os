@@ -18,7 +18,7 @@ export async function maintain(env,scheduledTime){
  SELECT n.id,n.type,
  CASE WHEN n.type IN ('knowledge','skill','decision') AND n.status<>'archived' AND n.updated_at<? THEN 1 ELSE 0 END AS stale,
  CASE WHEN n.type='appointment' AND n.status NOT IN ('done','archived') AND json_extract(n.metadata,'$.end')<? THEN 1 ELSE 0 END AS past_appointment,
- EXISTS(SELECT 1 FROM nodes d WHERE d.type=n.type AND lower(trim(d.title))=lower(trim(n.title)) AND d.deleted_at IS NULL AND d.id<>n.id) AS duplicate,
+ EXISTS(SELECT 1 FROM nodes d WHERE d.type=n.type AND lower(trim(d.title))=lower(trim(n.title)) AND d.deleted_at IS NULL AND d.status<>'archived' AND n.status<>'archived' AND d.id<>n.id) AS duplicate,
  EXISTS(SELECT 1 FROM nodes p WHERE p.id=n.project_id AND p.type='project' AND p.deleted_at IS NULL
  AND NOT EXISTS(SELECT 1 FROM relations r WHERE r.source_id=n.id AND r.target_id=p.id AND r.type='belongs_to')) AS missing_link,
  EXISTS(SELECT 1 FROM relations r JOIN nodes t ON t.id=r.target_id WHERE r.source_id=n.id

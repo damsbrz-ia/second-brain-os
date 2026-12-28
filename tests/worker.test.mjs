@@ -204,7 +204,7 @@ test('V0.7 export interrompt une collecte avec modification concurrente',async()
 test('V0.8 MCP : contrat des arguments, notification sans écriture et version',async()=>{
  const {call,env}=setup();
  const rpc=(method,params={},id='req')=>call('/mcp','POST',{jsonrpc:'2.0',...(id===false?{}:{id}),method,params},env.WRITE_TOKEN);
- assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.17.0');
+ assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.18.0');
  const badType=await rpc('tools/call',{name:'search',arguments:{type:'autre'}});
  assert.equal(badType.data.error.code,-32602);
  const extra=await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Non',unexpected:true}}});
@@ -573,4 +573,54 @@ test('V0.17 optimiseur : migration différée, compteur historique maintenu et n
  assert.equal((await call('/api/token-optimizer','PATCH',{mode:'deep'})).status,409);
  const r=await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'search_memory',arguments:{q:'fixture'}}},env.READ_TOKEN);
  assert.ok(!r.data.result.isError);assert.equal(JSON.parse(r.data.result.content[0].text).mode,'eco');assert.equal((await call('/api/usage')).data.totals.day.calls,1);
+});
+
+test('V0.18 concepts : synonymes, expression composée, priorité exacte, budget, archives et injection',async()=>{
+ const {call,env}=setup();
+ const a=(await create(call,'knowledge','Procédure backup',{content:'Un backup vérifié'})).data;
+ const b=(await create(call,'knowledge','Procédure sauvegarde',{content:'Une sauvegarde'})).data;
+ const c=(await create(call,'knowledge','Calendrier personnel',{content:'Rappel'})).data;
+ await create(call,'knowledge','Ancien backup',{content:'Historique',status:'archived'});
+ const ui=await call('/api/nodes?smart=2&q=sauvegarde');assert.equal(ui.status,200);assert.deepEqual(ui.data.map(x=>x.id),[b.id,a.id]);
+ assert.deepEqual((await call('/api/nodes?smart=2&q=rendez-vous')).data.map(x=>x.id),[c.id]);
+ assert.deepEqual((await call('/api/nodes?smart=1&q=sauvegarde')).data.map(x=>x.id),[b.id]);
+ assert.equal((await call('/api/nodes?smart=2&q='+encodeURIComponent('" OR * --'))).status,200);
+ const rpc=async(name,args)=>{const r=await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}},env.READ_TOKEN);assert.ok(!r.data.result?.isError);return JSON.parse(r.data.result.content[0].text);};
+ const hits=await rpc('search_memory',{q:'sauvegarde',mode:'eco'});assert.deepEqual(hits.results.map(x=>x.id),[b.id,a.id]);assert.ok(JSON.stringify(hits).length<=2500);
+ assert.deepEqual((await rpc('search_memory',{q:'sauvegarde',search_mode:'lexical'})).results.map(x=>x.id),[b.id]);
+ assert.ok((await rpc('mission_context',{q:'sauvegarde',mode:'intelligent'})).groups.knowledge.some(x=>x.id===a.id));
+});
+test('V0.18 mémoire : relecture explicite, doublons stricts, concurrence, conservation et réversibilité',async()=>{
+ const {call,env,sqlite}=setup();
+ const one=(await create(call,'knowledge','Titre commun',{content:'Texte identique 25',tags:['original'],metadata:{source:'A',reliability:'faible'}})).data;
+ const two=(await create(call,'knowledge','Titre commun',{content:'Texte identique 25',tags:['autre'],metadata:{source:'B'}})).data;
+ const variant=(await create(call,'knowledge','Titre commun',{content:'Texte différent 40'})).data;
+ sqlite.prepare("UPDATE nodes SET updated_at='2000-01-01T00:00:00Z' WHERE id=?").run(one.id);
+ const review=(await call('/api/nodes/'+one.id+'/review')).data;assert.ok(review.stale);assert.equal(review.duplicates[0].id,two.id);assert.equal(review.variants[0].id,variant.id);assert.deepEqual(review.variants[0].number_difference,{current:['25'],candidate:['40']});assert.equal(review.duplicates[0].source,'B');
+ const health=(await call('/api/memory-health?type=knowledge')).data.rows.find(x=>x.id===one.id);assert.ok(health.flags.includes('stale_memory'));assert.ok(health.flags.includes('exact_duplicate'));
+ const mark={id:one.id,revision:1,confirmed:true};
+ assert.equal((await call('/api/memory-reviewed','POST',mark,env.READ_TOKEN)).status,403);
+ assert.equal((await call('/api/memory-reviewed','POST',{...mark,confirmed:false})).status,400);
+ assert.equal((await call('/api/memory-reviewed','POST',mark)).status,200);
+ assert.equal((await call('/api/memory-reviewed','POST',mark)).status,409);
+ const checked=(await call('/api/nodes/'+one.id)).data;assert.equal(checked.metadata.reliability,'faible');assert.equal(checked.revision,2);
+ assert.equal((await call('/api/nodes/'+one.id+'/review')).data.stale,false);
+ const args={id:one.id,keep_id:two.id,revision:2,keep_revision:1,confirmed:true};
+ assert.equal((await call('/api/memory-consolidate','POST',args,env.READ_TOKEN)).status,403);
+ assert.equal((await call('/api/memory-consolidate','POST',{...args,confirmed:false})).status,400);
+ assert.equal((await call('/api/memory-consolidate','POST',{...args,keep_id:variant.id})).status,400);
+ assert.equal((await call('/api/memory-consolidate','POST',{...args,keep_revision:99})).status,409);
+ await call('/api/relations','POST',{source_id:one.id,target_id:variant.id,type:'related_to',justification:'Test'});
+ const done=await call('/api/memory-consolidate','POST',args);assert.equal(done.status,200);
+ const archived=(await call('/api/nodes/'+one.id)).data;assert.equal(archived.status,'archived');assert.equal(archived.metadata.memory_archived_into,two.id);assert.equal(archived.content,one.content);assert.deepEqual(archived.tags,one.tags);assert.equal(archived.metadata.source,'A');
+ assert.equal((await call('/api/nodes/'+one.id+'/relations')).data.length,1);
+ assert.equal((await call('/api/nodes?smart=2&q=Titre')).data.some(x=>x.id===one.id),false);
+ assert.equal((await call('/api/nodes?smart=2&q=Titre&status=archived')).data[0].id,one.id);
+ assert.equal((await call('/api/nodes/'+two.id+'/review')).data.duplicates.length,0);
+ assert.equal((await call('/api/nodes/'+one.id,'PATCH',{revision:3,status:'active'})).status,200);
+ assert.ok((await call('/api/history')).data.some(r=>r.entity_id===one.id&&JSON.parse(r.snapshot).status==='archived'));
+ const rpc=(method,params,token)=>call('/mcp','POST',{jsonrpc:'2.0',id:1,method,params},token);
+ const reader=(await rpc('tools/list',{},env.READ_TOKEN)).data.result.tools;assert.ok(!reader.some(t=>t.name==='archive_memory_duplicate'||t.name==='mark_memory_reviewed'));
+ const writer=(await rpc('tools/list',{},env.WRITE_TOKEN)).data.result.tools;assert.ok(writer.find(t=>t.name==='archive_memory_duplicate').annotations.destructiveHint);
+ const m=await rpc('tools/call',{name:'mark_memory_reviewed',arguments:{id:two.id,revision:1,confirmed:true}},env.WRITE_TOKEN);assert.equal(JSON.parse(m.data.result.content[0].text).revision,2);
 });

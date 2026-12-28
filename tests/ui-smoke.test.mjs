@@ -93,8 +93,13 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  URL.createObjectURL=b=>{saved=b;return 'blob:local-test';};URL.revokeObjectURL=()=>{};globalThis.setTimeout=(fn,ms,...a)=>ms===30000?0:timer(fn,ms,...a);
  try{await find(panel,'Télécharger une sauvegarde chiffrée').fire('click');assert.ok(saved);assert.equal(passwords[0].value,'');const input=panel.children.find(e=>e.type==='file');input.files=[saved];passwords[2].value='phrase secrète locale de test';await find(panel,'Vérifier la sauvegarde').fire('click');assert.ok(contains(panel,'Intégrité vérifiée'));}finally{URL.createObjectURL=createUrl;URL.revokeObjectURL=revoke;globalThis.setTimeout=timer;}
  const know=find(ids.nav,'▰  Connaissances');assert.ok(know);await know.fire('click');await until(()=>contains(ids.items,'Fixture connaissance'));
+ const twin=await create({type:'knowledge',title:'Fixture connaissance',content:'nouveau texte'});
  const item=ids.items.children.find(e=>contains(e,'Fixture connaissance'));await item.fire('click');await until(()=>contains(ids['memory-suggestions'],'Qualité et versions')&&!ids.save.disabled);
  const findVersion=root=>root.textContent?.startsWith('Version 1 ·')?root:(root.children||[]).map(findVersion).find(Boolean);
+ const mark=find(ids['memory-suggestions'],'Marquer comme relu');assert.ok(mark);await mark.fire('click');await until(()=>contains(ids['memory-suggestions'],'Dernière relecture déclarée')&&!ids.save.disabled);
+ const arc=find(ids['memory-suggestions'],'Archiver cette fiche au profit du doublon');assert.ok(arc);await arc.fire('click');await until(()=>contains(ids['memory-suggestions'],'Consulter la fiche de référence')&&!ids.save.disabled);
+ assert.equal((await (await actualFetch('/api/nodes/'+knowledge.id)).json()).status,'archived');
+ assert.equal((await (await actualFetch('/api/nodes/'+twin.id)).json()).status,'active');
  const previous=findVersion(ids['memory-suggestions']);assert.ok(previous);await previous.fire('click');await until(()=>contains(ids['memory-suggestions'],'ancien texte'));
  await find(ids['memory-suggestions'],'Reprendre ce texte dans le brouillon').fire('click');assert.equal(ids.content.value,'ancien texte');assert.equal((await (await actualFetch('/api/nodes/'+knowledge.id)).json()).content,'nouveau texte');
  }finally{Object.assign(globalThis,originals);sql.close();}

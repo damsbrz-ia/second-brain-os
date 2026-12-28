@@ -194,3 +194,11 @@ des mouvements. Pas de modification serveur, de migration ni de V0.18.
 Tests locaux Node : 68/68 réussis ; test navigateur visuel non exécuté
 (exécutable Chromium absent de l’environnement). Safari iPhone et fluidité
 réelle à vérifier après fusion. Pas de dépense.
+
+## 28 décembre 2026 — V0.18 : mémoire intelligente avancée
+- Base de travail : main, commit 475f312c5cf09a6dae9b5acb4c83768f0bf46e83.
+- Recherche FTS avec 20 familles de synonymes locaux français/anglais, priorité aux correspondances directes, choix lexical, intégration au contexte existant et exclusion par défaut des archives dans la recherche indexée.
+- Tableau Intelligence : ancienneté et doublons stricts. Fiche : relecture déclarée, variantes avec sources et nombres différents dans les extraits, et archivage explicite du doublon (révisions des deux fiches, données conservées, aucune suppression).
+- Nouveaux outils MCP et routes REST avec contrôle d'écriture, périmètre privé et tests de permissions. Aucun import, dépense, modèle externe ni modification 3D.
+- Développement et tests locaux ; le déploiement reste à valider après fusion. Pas de vraie recherche vectorielle ni de contradiction établie automatiquement. Guide : MEMORY_V018.md.
+- Preuves : 70/70 tests `npm test`, suite OAuth/D1 Miniflare complète réussie, bundle Wrangler dry-run réussi. Voir TEST_REPORT.md. Aucun déploiement de cette version effectué.

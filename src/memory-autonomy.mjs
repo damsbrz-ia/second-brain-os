@@ -10,6 +10,8 @@ const peers=`SELECT target_id AS peer FROM relations WHERE source_id=n.id AND st
  UNION SELECT id FROM nodes WHERE project_id=n.id AND deleted_at IS NULL AND n.type='project'`;
 const hasType=t=>`EXISTS(SELECT 1 FROM (${peers}) l JOIN nodes p ON p.id=l.peer WHERE p.type='${t}' AND p.deleted_at IS NULL AND p.status<>'archived')`;
 export const reviewFlags={
+ stale_memory:"n.type IN ('knowledge','skill','decision','report') AND julianday(n.updated_at)<julianday('now','-90 days')",
+ exact_duplicate:"n.type IN ('knowledge','skill','decision') AND trim(n.content)<>'' AND EXISTS(SELECT 1 FROM nodes d WHERE d.type=n.type AND lower(trim(d.title))=lower(trim(n.title)) AND d.deleted_at IS NULL AND d.status<>'archived' AND d.id<>n.id AND d.project_id IS n.project_id AND d.content=n.content)",
  empty_content:"trim(n.content)=''",
  missing_source:`n.type='knowledge' AND ${blank('source')}`,
  missing_validation:`n.type='skill' AND ${blank('validation')}`,
