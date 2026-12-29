@@ -221,3 +221,10 @@ réelle à vérifier après fusion. Pas de dépense.
 - Deux outils MCP et routes REST lecture seule, coffre privé, contexte borné selon profil. Aucune migration, nouvelle dépendance, dépense, import ou modification 3D.
 - Tests Node : 75/75 réussis, comprenant le parcours DOM. Premier passage : attente de version MCP obsolète corrigée. Déploiement et test iPhone à effectuer après fusion.
 - Wrangler dry-run réussi, test OAuth/D1 Miniflare complet réussi (nouveaux outils, budget, isolation). Voir TEST_REPORT.md.
+
+## 29 décembre 2026 — V0.22 : centre de pilotage
+- Base V0.21 main fusionnée (5b4dcfe29d4571ba53016ba0b954cdb0bc338113).
+- Nouvel écran Pilotage : briefing vivant, horizon 1/7/30 jours, compteur des retards et échéances, projets et progression réelle, objectifs et agenda, couverture des liens confirmés et préparation de mission avec formulaire prérempli explicite.
+- GET /api/pilot et MCP pilot_briefing lecture seule, coffre privé, contexte borné. Aucun ancien projet importé, aucune dépense, migration, dépendance, nouvelle ressource ou modification 3D.
+- Tests locaux npm test : 77/77 réussis, avec extension du harnais DOM. Production et Safari iPhone restent à vérifier après fusion.
+- Wrangler dry-run et suite OAuth/D1 Miniflare complets réussis ; voir TEST_REPORT.md. Aucun déploiement de cette version effectué.

@@ -221,3 +221,14 @@ dialog,.dialog-header,.dialog-actions{background:#17191e}
 .document-result small{display:block;color:var(--muted,#aaa)}
 .document-reader input,.document-reader select{width:100%;min-width:0}
 .document-reader .document-text{max-height:23rem;min-height:3rem;margin:0}
+
+/* V0.22 — compact responsive briefing, no animated or sticky controls. */
+.pilot-body,.pilot-section{display:grid;gap:12px;min-width:0}
+.pilot-section{margin-top:12px}
+.pilot-section h3{margin:0;font-size:1.15rem}
+.pilot-section>p{margin:0}
+.pilot-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pilot-stats .metric{min-height:84px;overflow-wrap:anywhere}
+.pilot-entry .progress{margin:.65rem 0}
+.pilot-entry .text-link{margin-top:8px}
+@media(max-width:480px){.pilot-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -54,3 +54,6 @@ Recherche de mots ou de phrases uniquement dans les fichiers indexés, filtres P
 
 ### V0.21 — Assistant de recherche
 [Guide Recherche assistée](RESEARCH_V021.md) : recherche croisée de sources, comparateur d'extraits, références et budgets MCP. Sans IA hébergée supplémentaire, migration ni dépendance.
+
+### V0.22 — Centre de pilotage
+[Guide Pilotage](PILOT_V022.md) : briefing à la demande, priorités et objectifs, calendrier, progression réelle et suggestions de missions à confirmer. Sans nouvelle ressource ni migration.
