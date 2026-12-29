@@ -224,6 +224,16 @@ try{
  const pilot22=await missionCall('pilot_briefing',{days:7,limit:10,max_chars:8000},doc19Read.access_token);assert.ok(pilot22.totals.projects>=1);assert.ok(pilot22.projects.some(x=>x.id===mp.id));assert.ok(JSON.stringify(pilot22).length<=8000);
  const pilotCompact=await missionCall('pilot_briefing',{days:1,max_chars:1500},doc19Read.access_token);assert.ok(JSON.stringify(pilotCompact).length<=1500);assert.ok(!guestTools.some(t=>t.name==='pilot_briefing'));assert.equal((await req('/api/pilot')).status,401);
  console.log('PASS V0.22 OAuth D1 live briefing, scope, isolation and budget');
+ const wfWrite=await grant(true);
+ const wfTemplate=await missionCall('workflow_engine_create',{request_id:'oauth-wf',title:'Workflow OAuth fixture',steps:[{kind:'manual',title:'Manual'},{kind:'approval',title:'Approval'}]},wfWrite.access_token);
+ const wfRun=await missionCall('workflow_engine_start',{request_id:'oauth-run',template_id:wfTemplate.template.id,project_id:mp.id},wfWrite.access_token);
+ assert.equal(wfRun.run.state,'waiting');const wfNext=await missionCall('workflow_engine_transition',{id:wfRun.run.id,revision:wfRun.run.revision,action:'complete',result:'OAuth test',confirmed:true},wfWrite.access_token);
+ assert.equal(wfNext.cursor,1);const wfApprove={id:wfNext.id,revision:wfNext.revision,action:'approve',result:'Local owner fixture',confirmed:true};
+ const wfDenied=await (await rpc('tools/call',{name:'workflow_engine_transition',arguments:wfApprove},wfWrite.access_token)).json();assert.ok(wfDenied.error||wfDenied.result?.isError);
+ const approved=await req('/api/workflow-engine/transition',{method:'PATCH',headers:doc19Headers,body:JSON.stringify(wfApprove)});assert.equal(approved.status,200);assert.equal((await approved.json()).state,'done');
+ const wfRead=await grant(true,'brain:read');assert.equal((await missionCall('workflow_engine_run',{id:wfNext.id},wfRead.access_token)).state,'done');
+ assert.ok(!guestTools.some(t=>t.name.startsWith('workflow_engine_')));
+ console.log('PASS V0.23 OAuth D1 workflow reads, writes, owner approval and guest isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
 

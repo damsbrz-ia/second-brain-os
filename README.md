@@ -1,4 +1,4 @@
-# Second Brain OS · V0.9
+# Second Brain OS · V0.23
 
 Nouvelle application personnelle indépendante, sans données de démonstration ni ancien projet. Interface noire et orange, mobile-first, dossiers et sous-dossiers, édition Markdown (source), API REST et serveur MCP OAuth 2.1 avec bibliothèque officielle Cloudflare.
 
@@ -57,3 +57,6 @@ Recherche de mots ou de phrases uniquement dans les fichiers indexés, filtres P
 
 ### V0.22 — Centre de pilotage
 [Guide Pilotage](PILOT_V022.md) : briefing à la demande, priorités et objectifs, calendrier, progression réelle et suggestions de missions à confirmer. Sans nouvelle ressource ni migration.
+
+### V0.23 — Workflows structurés
+Modèles et exécutions durables, conditions, résultats manuels, validation propriétaire, reprise, historique et quotidien opt-in. Voir [WORKFLOWS_V023.md](WORKFLOWS_V023.md). Sept outils MCP privés, pas de migration ni service supplémentaire.

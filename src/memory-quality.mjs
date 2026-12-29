@@ -1,3 +1,4 @@
+import {isEngineNode} from './workflow-engine.mjs';
 // V0.18: deterministic, local concept expansion; no model, embedding, or network calls.
 const concepts=[
  ['sauvegarde','backup','copie de secours'],['restauration','restore','récupération'],
@@ -53,7 +54,7 @@ export function qualityService({all,run,fail,getNode}){
  async function markReviewed(env,a){
   if(a.confirmed!==true||!Number.isSafeInteger(a.revision)||a.revision<1)fail(400,'Confirmation et révision requises');
   const n=await getNode(env,a.id);
-  if(!types.includes(n.type)||n.status==='archived')fail(400,'Fiche active de mémoire requise');
+  if(isEngineNode(n)||!types.includes(n.type)||n.status==='archived')fail(400,'Fiche active de mémoire requise');
   const date=new Date().toISOString();
   const r=await run(env,`UPDATE nodes SET metadata=json_set(metadata,'$.memory_reviewed_at',?),updated_at=?,revision=revision+1
    WHERE id=? AND revision=? AND deleted_at IS NULL AND status<>'archived'`,date,date,n.id,a.revision);
@@ -64,7 +65,7 @@ export function qualityService({all,run,fail,getNode}){
   if(a.confirmed!==true||a.id===a.keep_id||!Number.isSafeInteger(a.revision)||!Number.isSafeInteger(a.keep_revision)||a.revision<1||a.keep_revision<1)fail(400,'Deux fiches distinctes, révisions et confirmation requises');
   const n=await getNode(env,a.id),k=await getNode(env,a.keep_id);
   if(n.revision!==a.revision||k.revision!==a.keep_revision)fail(409,'Fiche modifiée : compare à nouveau');
-  if(!types.slice(0,3).includes(n.type)||n.type!==k.type||n.status==='archived'||k.status==='archived'||n.project_id!==k.project_id||!n.content.trim()||n.content!==k.content)fail(400,'Seuls les doublons stricts de contenu du même type et projet peuvent être regroupés');
+  if(isEngineNode(n)||isEngineNode(k)||!types.slice(0,3).includes(n.type)||n.type!==k.type||n.status==='archived'||k.status==='archived'||n.project_id!==k.project_id||!n.content.trim()||n.content!==k.content)fail(400,'Seuls les doublons stricts de contenu du même type et projet peuvent être regroupés');
   const r=await run(env,`UPDATE nodes AS n SET status='archived',metadata=json_set(metadata,'$.memory_archived_into',?),updated_at=?,revision=revision+1
    WHERE id=? AND revision=? AND deleted_at IS NULL AND status<>'archived'
    AND EXISTS(SELECT 1 FROM nodes k WHERE k.id=? AND k.revision=? AND k.deleted_at IS NULL AND k.status<>'archived'

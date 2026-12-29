@@ -204,7 +204,7 @@ test('V0.7 export interrompt une collecte avec modification concurrente',async()
 test('V0.8 MCP : contrat des arguments, notification sans écriture et version',async()=>{
  const {call,env}=setup();
  const rpc=(method,params={},id='req')=>call('/mcp','POST',{jsonrpc:'2.0',...(id===false?{}:{id}),method,params},env.WRITE_TOKEN);
- assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.22.0');
+ assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.23.0');
  const badType=await rpc('tools/call',{name:'search',arguments:{type:'autre'}});
  assert.equal(badType.data.error.code,-32602);
  const extra=await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Non',unexpected:true}}});
@@ -751,4 +751,49 @@ test('V0.22 briefing : mémoire vide et bornage sur beaucoup de fiches',async()=
  const {call}=setup();let b=(await call('/api/pilot?days=7')).data;assert.equal(Object.values(b.totals).reduce((a,v)=>a+v,0),0);assert.ok(Object.values(b.truncated).every(x=>!x));
  for(let i=0;i<12;i++)await create(call,'goal','Objectif '+i,{importance:5});
  b=(await call('/api/pilot?days=7&limit=3')).data;assert.equal(b.totals.goals,12);assert.equal(b.goals.length,3);assert.equal(b.truncated.goals,true);
+});
+test('V0.23 structured workflows: conditions, durable run, replay, error/retry, approval and audit',async()=>{
+ const {call,env}=setup();const p=(await create(call,'project','Workflow fixture')).data;
+ const k=(await create(call,'skill','Skill fixture')).data;
+ await create(call,'knowledge','Knowledge fixture',{project_id:p.id});
+ const args={request_id:'fixture-template',title:'Workflow fixture',steps:[{title:'Count',kind:'check_knowledge'},{title:'Skip',kind:'manual',condition:'knowledge_missing'},{title:'Skill',kind:'read_skill',skill_id:k.id},{title:'Manual',kind:'manual'},{title:'Approval',kind:'approval'},{title:'Confirm count',kind:'check_knowledge'}]};
+ const ep='/api/workflow-engine';assert.equal((await call(ep,'GET',undefined,'')).status,401);
+ assert.equal((await call(ep+'/template','POST',args,env.READ_TOKEN)).status,403);
+ assert.equal((await call(ep+'/template','POST',{...args,steps:[{title:'Unsafe',kind:'approval',condition:'knowledge_missing'}]})).status,400);
+ const tr=await call(ep+'/template','POST',args);assert.equal(tr.status,201);const t=tr.data.template;
+ assert.equal((await call(ep+'/template','POST',args)).data.reused,true);
+ assert.equal((await call(ep+'/template','POST',{...args,title:'Other'})).status,409);
+ assert.equal((await create(call,'skill','Fake',{external_id:'wf-template-v1:fake'})).status,400);
+ assert.equal((await create(call,'note','Fake',{metadata:{engine_run:{}}})).status,400);
+ assert.equal((await call('/api/nodes/'+t.id,'PATCH',{revision:t.revision,title:'Changed'})).status,400);
+ assert.equal((await call('/api/memory-reviewed','POST',{id:t.id,revision:t.revision,confirmed:true})).status,400);
+ const start={request_id:'fixture-run',template_id:t.id,project_id:p.id};
+ const launched=await call(ep+'/start','POST',start);assert.equal(launched.status,201);let r=launched.data.run;
+ assert.equal(r.state,'waiting');assert.equal(r.cursor,3);assert.equal(r.steps[0].count,1);assert.equal(r.steps[1].status,'skipped');assert.equal(r.steps[2].skill_revision,k.revision);
+ assert.equal((await call(ep+'/start','POST',start)).data.run.id,r.id);
+ const trans=async(action,token=env.OWNER_TOKEN,revision=r.revision,confirmed=true)=>call(ep+'/transition','PATCH',{id:r.id,revision,action,result:'Fixture verified',confirmed},token);
+ assert.equal((await trans('complete',env.READ_TOKEN)).status,403);assert.equal((await trans('complete',env.OWNER_TOKEN,r.revision,false)).status,400);
+ let x=await trans('fail');assert.equal(x.status,200);r=x.data;assert.equal(r.state,'failed');
+ assert.equal((await trans('retry',env.OWNER_TOKEN,r.revision-1)).status,409);
+ r=(await trans('retry')).data;assert.equal(r.steps[3].attempts,2);assert.equal(r.state,'waiting');
+ r=(await trans('complete',env.WRITE_TOKEN)).data;assert.equal(r.steps[3].evidence,'declared');assert.equal(r.cursor,4);
+ assert.equal((await trans('approve',env.WRITE_TOKEN)).status,403);
+ assert.equal((await call('/api/nodes/'+r.id,'PATCH',{revision:r.revision,metadata:{}})).status,400);
+ r=(await trans('approve')).data;assert.equal(r.state,'done');assert.equal(r.steps[4].evidence,'owner');assert.equal(r.steps[5].count,1);
+ assert.equal((await trans('retry')).status,409);
+ const h=(await call(ep+'/history?id='+r.id,'GET',undefined,env.READ_TOKEN)).data;assert.deepEqual(h.events.map(e=>e.transition),['approve','complete','retry','fail','start']);
+ const b=(await call(ep)).data;assert.equal(b.runs[0].state,'done');assert.equal(b.templates[0].trigger,'manual');assert.equal((await call('/api/nodes?type=project')).data[0].progress,null);
+});
+test('V0.23 opt-in daily Cron: Paris date, replay, owner only, no progress fabrication',async()=>{
+ const {call,env}=setup();const {runScheduledWorkflows}=await import('../src/worker.mjs');const ep='/api/workflow-engine';
+ const p=(await create(call,'project','Fixture daily')).data;
+ const t=(await call(ep+'/template','POST',{request_id:'daily-test',title:'Daily',steps:[{title:'Check',kind:'check_knowledge'},{title:'Owner',kind:'approval'}]})).data.template;
+ const d=Date.parse('2026-03-28T22:30:00Z');await runScheduledWorkflows(env,d);assert.equal((await call(ep)).data.runs.length,0);
+ const config={id:t.id,revision:t.revision,trigger:'daily',project_id:p.id,confirmed:true};
+ assert.equal((await call(ep+'/schedule','PATCH',config,env.WRITE_TOKEN)).status,403);
+ const enabled=await call(ep+'/schedule','PATCH',config);assert.equal(enabled.status,200);
+ await runScheduledWorkflows(env,d);await runScheduledWorkflows(env,d+900000);assert.equal((await call(ep)).data.runs.length,1);
+ await runScheduledWorkflows(env,d+3600000);const board=(await call(ep)).data;assert.equal(board.runs.length,2);assert.ok(board.runs.every(r=>r.state==='waiting'));
+ assert.equal((await call(ep+'/schedule','PATCH',{...config,revision:enabled.data.revision,trigger:'manual'})).status,200);
+ await runScheduledWorkflows(env,d+86400000*2);assert.equal((await call(ep)).data.runs.length,2);
 });
