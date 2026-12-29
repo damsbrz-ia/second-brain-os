@@ -10,6 +10,7 @@ import {validInput} from './mcp-input.mjs';
 import {DocumentError,uploadFile,fileInfo,downloadFile,ftsQuery,suggestedMemory,saveDocumentAnalysis,documentDigest} from './documents.mjs';
 import {searchDocuments,readDocument,findDocumentPassages} from './document-search.mjs';
 import {researchContext,compareResearchDocuments} from './research.mjs';
+import {pilotBriefing} from './pilot.mjs';
 import {automationStatus} from './automations.mjs';
 const BACKUP_TABLES=['folders','nodes','relations','history','automation_runs','github_events','document_files'];
 const TYPES=['note','project','knowledge','skill','appointment','document','goal','task','decision','report'];
@@ -112,10 +113,11 @@ const autonomy=autonomyService({all,first,fail});
 const intelligence=intelligenceService({all,first,fail,getNode,missionContext,missions});
 // Discovery responses are bounded, but a direct read remains complete.
 const profileSchema={type:'string',enum:Object.keys(PROFILES)};
+const pilotDays={type:'integer',enum:[1,7,30]};
 const budgetSchema={type:'integer',minimum:1500,maximum:20000};
 const pageSchema={mode:profileSchema,max_chars:budgetSchema,limit:{type:'integer',minimum:1,maximum:50},offset:{type:'integer',minimum:0,maximum:100000}};
 const revisionSchema={type:'integer',minimum:1};
-const optimizedTools=new Set(['research_context','compare_research_documents','search','search_memory','project_context','mission_context','smart_prepare_mission','prepare_mission','document_info','list_appointments','relations']);
+const optimizedTools=new Set(['pilot_briefing','research_context','compare_research_documents','search','search_memory','project_context','mission_context','smart_prepare_mission','prepare_mission','document_info','list_appointments','relations']);
 async function searchCompact(e,a,p,appointment=false){
  const rows=await listNodes(e,new URLSearchParams({q:a.q||'',...(appointment?{type:'appointment'}:a.type?{type:a.type}:{}),...(a.project_id?{project:a.project_id}:{}),...(appointment&&a.from&&a.to?{from:a.from,to:a.to}:{}),limit:String(p.limit),offset:String(p.offset)}),true);
  return packRows(rows.map(n=>compactNode(n,p)),p.max_chars);
@@ -204,6 +206,7 @@ const toolset=[
  ['memory_health','Page de contrôle structurel : sources, validation des skills, couverture des projets, divergences possibles. Lecture seule, 25 fiches ; pagination avec revision.',false,{type:{type:'string',enum:REVIEW_TYPES},after:schemas.key,revision:schemas.key,limit:{type:'integer',minimum:1,maximum:25}},[],autonomy.review],
  ['memory_evolution','Instantanés quotidiens de comptage par type, liens et évolution, 30 jours maximum.',false,{},[],evolutionHistory],
  ['smart_prepare_mission','Contexte de mission borné par mode propriétaire. mode/max_chars permettent un budget explicite ; lire les fiches par ID.',false,{id:schemas.key,q:schemas.query,mode:profileSchema,max_chars:{type:'integer',minimum:2500,maximum:20000}},['id'],prepareOptimized],
+ ['pilot_briefing','Centre de pilotage : compteurs, échéances Paris, objectifs, rendez-vous, progression et suggestions de liens. Lecture seule, budget de contexte.',false,{days:pilotDays,mode:profileSchema,max_chars:budgetSchema,limit:{type:'integer',minimum:1,maximum:10}},[],pilotBriefing],
  ['priority_board','Échéances déclarées et importance des objectifs, projets et tâches ouverts (25 max.)',false,{project_id:schemas.key},[],(e,a)=>intelligence.priorities(e,a.project_id)],
  ['memory_divergences','Comparer des variantes du même titre, pas des contradictions certaines',false,{id:schemas.key},['id'],(e,a)=>intelligence.conflicts(e,a.id)],
  ['daily_digest','Lire les instantanés quotidiens de compteurs (30 jours max.)',false,{},[],digestHistory],
@@ -258,7 +261,7 @@ export async function mcp(req,env,s,tools=toolset){
  if(!obj(a)||a.jsonrpc!=='2.0'||typeof a.method!=='string'||!a.method||(rid!==undefined&&!validId))return error(-32600,'Invalid request',400);
  if(rid===undefined)return new Response(null,{status:202,headers:{'Cache-Control':'no-store'}});
  if(a.params!==undefined&&!obj(a.params))return error(-32602,'Invalid params');
- if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.21.0'},capabilities:{tools:{}}});
+ if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.22.0'},capabilities:{tools:{}}});
  if(a.method==='ping')return result({});
  if(a.method==='tools/list')return result({tools:tools.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:t[0]==='archive_memory_duplicate',openWorldHint:false}}))});
  if(a.method==='tools/call'){
@@ -285,6 +288,7 @@ async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method
  const s=scope(req,env);if(p==='/mcp')return mcp(req,env,s);if(m!=='GET')write(s);
  const review=p.match(/^\/api\/nodes\/([^/]+)\/(review|versions\/([0-9]+))$/);if(review&&m==='GET')return json(review[2]==='review'?await memoryReview(env,review[1]):await memoryVersion(env,review[1],Number(review[3])));
  const readArgs=()=>Object.fromEntries([...u.searchParams].map(([k,v])=>[k,['limit','offset','section','revision'].includes(k)?(v.trim()?Number(v):NaN):v]));
+ if(p==='/api/pilot'&&m==='GET'){const a=readArgs();for(const k of ['days','max_chars'])if(u.searchParams.has(k))a[k]=Number(u.searchParams.get(k));if(!validInput(a,{type:'object',properties:{days:pilotDays,mode:profileSchema,max_chars:budgetSchema,limit:{type:'integer',minimum:1,maximum:10}},additionalProperties:false}))fail(400,'Paramètres de pilotage invalides');return json(await pilotBriefing(env,a,await policyFor(env,a)));}
  if(p==='/api/research-context'&&m==='GET'){const a=readArgs();if(u.searchParams.has('max_chars'))a.max_chars=Number(u.searchParams.get('max_chars'));if(!validInput(a,{type:'object',properties:{q:schemas.query,match:{type:'string',enum:['all','any']},project_id:schemas.key,mode:profileSchema,max_chars:budgetSchema,limit:{type:'integer',minimum:1,maximum:10}},required:['q'],additionalProperties:false}))fail(400,'Paramètres de recherche invalides');return json(await researchContext(env,a,await policyFor(env,a)));}
  if(p==='/api/research-compare'&&m==='GET'){const a=readArgs();a.ids=u.searchParams.getAll('ids');if(u.searchParams.has('max_chars'))a.max_chars=Number(u.searchParams.get('max_chars'));if(!validInput(a,{type:'object',properties:{q:schemas.query,ids:{type:'array',items:schemas.key,maxItems:4},match:{type:'string',enum:['all','any']},mode:profileSchema,max_chars:budgetSchema},required:['q','ids'],additionalProperties:false}))fail(400,'Paramètres de comparaison invalides');return json(await compareResearchDocuments(env,a,await policyFor(env,a)));}
  if(p==='/api/document-search'&&m==='GET')return json(await searchDocuments(env,readArgs()));

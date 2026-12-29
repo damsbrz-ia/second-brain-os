@@ -204,7 +204,7 @@ test('V0.7 export interrompt une collecte avec modification concurrente',async()
 test('V0.8 MCP : contrat des arguments, notification sans écriture et version',async()=>{
  const {call,env}=setup();
  const rpc=(method,params={},id='req')=>call('/mcp','POST',{jsonrpc:'2.0',...(id===false?{}:{id}),method,params},env.WRITE_TOKEN);
- assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.21.0');
+ assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.22.0');
  const badType=await rpc('tools/call',{name:'search',arguments:{type:'autre'}});
  assert.equal(badType.data.error.code,-32602);
  const extra=await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Non',unexpected:true}}});
@@ -720,4 +720,35 @@ test('V0.21 comparaison : résultats explicites, documents non indexés et confi
  assert.equal((await call('/api/research-compare?q=spectroscopie&ids='+docs[0].id+'&ids='+docs[0].id)).status,400);
  const rpc=await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'compare_research_documents',arguments:{q:'spectroscopie',ids:docs.map(d=>d.id)}}},env.READ_TOKEN);
  assert.equal(JSON.parse(rpc.data.result.content[0].text).documents[0].status,'matched');
+});
+test('V0.22 briefing : dates Paris, ordre, comptes, progression, liens explicites et budget',async()=>{
+ const {call,env,sqlite}=setup();
+ const project=(await create(call,'project','Projet prioritaire',{metadata:{deadline:'2026-03-29'},importance:5})).data;
+ const other=(await create(call,'project','Sans tâche')).data;
+ const t=(await create(call,'task','En retard',{project_id:project.id,metadata:{deadline:'2026-03-27'},importance:1})).data;
+ await create(call,'task','Terminé',{project_id:project.id,status:'done',metadata:{deadline:'2020-01-01'}});
+ await create(call,'task','Archivé',{project_id:project.id,status:'archived',metadata:{deadline:'2020-01-01'}});
+ const trash=(await create(call,'task','Corbeille',{project_id:project.id})).data;await call('/api/nodes/'+trash.id,'DELETE');
+ const goal=(await create(call,'goal','Objectif',{metadata:{deadline:'2026-03-29'}})).data;
+ await create(call,'goal','Invalide',{metadata:{deadline:'2026-02-30'}});
+ await create(call,'goal','Plus tard',{metadata:{deadline:'2026-04-04'}});
+ const knowledge=(await create(call,'knowledge','Liée',{project_id:project.id})).data;
+ const skill=(await create(call,'skill','Skill explicite')).data;await call('/api/relations','POST',{source_id:project.id,target_id:skill.id,type:'uses',justification:'Test',status:'confirmed'});
+ const decision=(await create(call,'decision','Suggestion seulement')).data;await call('/api/relations','POST',{source_id:decision.id,target_id:project.id,type:'related_to',justification:'Test',status:'suggested'});
+ await create(call,'report','Rapport archivé',{project_id:project.id,status:'archived'});
+ const event=(await create(call,'appointment','Rendez-vous en cours',{metadata:{start:'2026-03-28T22:00:00Z',end:'2026-03-29T00:00:00Z'}})).data;
+ await create(call,'appointment','Rendez-vous passé',{metadata:{start:'2026-03-27T00:00:00Z',end:'2026-03-27T01:00:00Z'}});
+ const {pilotBriefing}=await import('../src/pilot.mjs');const date=new Date('2026-03-28T23:30:00Z'),policy={mode:'intelligent',limit:10,max_chars:12000};
+ const b=await pilotBriefing(env,{days:7},policy,date);
+ assert.equal(b.day,'2026-03-29');assert.equal(b.through,'2026-04-04');assert.equal(b.totals.projects,2);assert.equal(b.totals.tasks,1);assert.equal(b.totals.goals,3);assert.equal(b.totals.overdue,1);assert.equal(b.totals.today,2);assert.equal(b.totals.upcoming,1);assert.equal(b.totals.invalid,1);assert.equal(b.totals.undated,1);
+ assert.equal(b.priorities[0].id,t.id);assert.equal(b.goals[0].id,goal.id);assert.equal(b.goals.find(x=>x.urgency==='invalid').deadline,null);assert.equal(b.appointments[0].id,event.id);assert.equal(b.appointments.length,1);
+ const p=b.projects.find(x=>x.id===project.id);assert.equal(p.progress,33);assert.equal(p.tasks_open,1);assert.deepEqual(p.missing_links,['decision','report']);assert.equal(b.projects.find(x=>x.id===other.id).progress,null);
+ const small=await pilotBriefing(env,{days:1},{...policy,max_chars:1500},date);assert.ok(JSON.stringify(small).length<=1500);assert.equal(small.totals.upcoming,0);assert.equal(small.totals.tasks,1);assert.ok(Object.values(small.truncated).some(Boolean));
+ const before=sqlite.prepare('SELECT count(*) AS n FROM history').get().n;assert.equal((await call('/api/pilot?days=7','GET',undefined,'')).status,401);assert.equal((await call('/api/pilot?days=2')).status,400);assert.equal((await call('/api/pilot?days=7&max_chars=1499')).status,400);assert.equal((await call('/api/pilot?days=7','GET',undefined,env.READ_TOKEN)).status,200);assert.equal(sqlite.prepare('SELECT count(*) AS n FROM history').get().n,before);
+ const rpc=await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'pilot_briefing',arguments:{days:30,max_chars:1500}}},env.READ_TOKEN);assert.ok(!rpc.data.result.isError);const value=JSON.parse(rpc.data.result.content[0].text);assert.ok(JSON.stringify(value).length<=1500);assert.equal(value.totals.tasks,1);
+});
+test('V0.22 briefing : mémoire vide et bornage sur beaucoup de fiches',async()=>{
+ const {call}=setup();let b=(await call('/api/pilot?days=7')).data;assert.equal(Object.values(b.totals).reduce((a,v)=>a+v,0),0);assert.ok(Object.values(b.truncated).every(x=>!x));
+ for(let i=0;i<12;i++)await create(call,'goal','Objectif '+i,{importance:5});
+ b=(await call('/api/pilot?days=7&limit=3')).data;assert.equal(b.totals.goals,12);assert.equal(b.goals.length,3);assert.equal(b.truncated.goals,true);
 });

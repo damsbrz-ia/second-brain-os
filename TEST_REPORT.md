@@ -105,3 +105,8 @@ Le test OAuth local utilise Miniflare et le bundle Wrangler dry-run ; statut dé
 - Premier passage : 74/75, ancienne assertion de version MCP ; corrigée puis suite entière réussie.
 - npm run test:oauth : dry-run Wrangler (434,10 Kio / gzip 105,30 Kio) et suite OAuth/D1 Miniflare entièrement réussis ; nouveaux appels read-only, budget et isolation invités. Aucune ressource distante modifiée.
 - Restent fusion, Cloudflare Production, actualisation du plugin et test Safari iPhone. Pas de test production ni de benchmark à grande échelle. Aucune donnée personnelle utilisée.
+
+## V0.22 — 29 décembre 2026
+- npm test : 77/77 réussis, deux nouveaux tests Worker/SQLite (date Paris autour du changement d'heure, dates invalides, ordre, exactitude des comptes, corbeille/archive, liens confirmés vs suggestions, progression cohérente, budget, compteurs sur mémoire vide et bornage, refus sans clé). Parcours UI DOM étendu : Pilotage, horizon, projets, formulaire de mission prérempli. Le DOM simulé n'est pas Safari et ne démontre pas le rendu iOS.
+- npm run test:oauth : dry-run Wrangler et suite OAuth/D1 Miniflare entièrement réussis ; briefing depuis OAuth lecture seule, limite 1500/8000 et exclusion du client invité. Aucun déploiement.
+- Restent fusion PR, Cloudflare Production, actualisation du plugin, vérification Safari sur iPhone et test MCP distant. Pas de test de charge à grande échelle. Fixtures locales uniquement.

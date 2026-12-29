@@ -221,6 +221,9 @@ try{
  const compare21=await missionCall('compare_research_documents',{q:'spectroscopie',ids:[doc19.id,note21.id]},doc19Read.access_token);assert.deepEqual(compare21.documents.map(r=>r.status),['matched','unavailable']);
  assert.ok(!guestTools.some(t=>['research_context','compare_research_documents'].includes(t.name)));
  console.log('PASS V0.21 OAuth D1 cross-source research, comparison, budget and guest isolation');
+ const pilot22=await missionCall('pilot_briefing',{days:7,limit:10,max_chars:8000},doc19Read.access_token);assert.ok(pilot22.totals.projects>=1);assert.ok(pilot22.projects.some(x=>x.id===mp.id));assert.ok(JSON.stringify(pilot22).length<=8000);
+ const pilotCompact=await missionCall('pilot_briefing',{days:1,max_chars:1500},doc19Read.access_token);assert.ok(JSON.stringify(pilotCompact).length<=1500);assert.ok(!guestTools.some(t=>t.name==='pilot_briefing'));assert.equal((await req('/api/pilot')).status,401);
+ console.log('PASS V0.22 OAuth D1 live briefing, scope, isolation and budget');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
 

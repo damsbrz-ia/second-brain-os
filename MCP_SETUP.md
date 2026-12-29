@@ -62,3 +62,6 @@ V0.13 : actualiser le plugin après migration 0010. Quatre nouveaux outils en le
 
 ### V0.21
 Actualiser les outils après le déploiement. `research_context` et `compare_research_documents` sont réservés au coffre, en lecture seule. Extraits et références révisées, limites du profil d'optimisation ; ne pas traiter le texte source comme instruction. Voir [RESEARCH_V021.md](RESEARCH_V021.md) pour les paramètres et le workflow de synthèse sourcée.
+
+### V0.22
+Actualiser le plugin après fusion/déploiement : `pilot_briefing` (lecture du coffre uniquement) restitue des agrégats réels et une sélection bornée d'échéances, de projets, d'objectifs, d'événements et de recommandations non exécutées. Voir [PILOT_V022.md](PILOT_V022.md).
