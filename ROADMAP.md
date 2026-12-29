@@ -12,3 +12,5 @@ Aucun pourcentage arbitraire : progression fonctionnelle par tâches réelles de
 - V0.19 : intelligence documentaire (PDF natifs, OCR local, index FTS, aperçu extractif, sauvegarde). Développement/test local réalisé ; fusion, Cloudflare et validation iPhone restent à faire.
 
 - V0.20 : exploration documentaire, recherche dédiée et passages, lecteur de texte paginé et MCP. Développement/test local réalisés ; fusion et vérification sur iPhone restantes.
+
+- V0.21 : recherche croisée et comparaison d'extraits sourcés, contexte MCP borné ; validation locale réalisée, déploiement et test iPhone en attente. Pas de génération IA serveur ni moteur vectoriel.

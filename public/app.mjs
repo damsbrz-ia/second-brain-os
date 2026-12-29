@@ -13,7 +13,7 @@ async function api(path,method='GET',data,signal){const r=await fetch('/api/'+pa
 function appendOptions(select,entries){select.replaceChildren();for(const [v,label] of entries){const o=make('option',label);o.value=v;select.append(o)}}
 const displayDate=iso=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(iso));
 function nav(){const n=$('nav');n.replaceChildren();const added=new Set();function add(name,id,sub=false){const b=button(name,()=>go(id),'');b.className=(view===id?'active ':'')+(sub?'sub':'');n.append(b);added.add(id);}
-add('⌂  Accueil','home');add('✓  Tâches','tasks');add('◉  Missions','missions');add('✦  Galaxie','galaxy');add('◎  Intelligence','intelligence');add('★  Favoris','favorites');add('◷  Calendrier','calendar');add('▣  Corbeille','trash');function descend(parent,depth=0){for(const f of folders.filter(f=>f.parent_id===parent&&!added.has(f.id))){add((depth?'↳  ':'▰  ')+f.name,f.id,depth>0);descend(f.id,depth+1)}}const order=['projects','knowledge','skills','appointments','documents','goals','decisions','reports','history','relations','settings'];for(const k of order){const f=folders.find(f=>f.id===k);if(f){add('▰  '+f.name,k);descend(k,1)}}descend(null);const mobile=$('mobile-nav');mobile.replaceChildren();for(const [symbol,label,id] of [['⌂','Accueil','home'],['◈','Projets','projects'],['✦','Galaxie','galaxy'],['◷','Agenda','calendar']]){const b=button('',()=>go(id),view===id||view.startsWith(id+'-')||(id==='projects'&&view.startsWith('project:'))?'active':'');b.append(make('span',symbol),make('small',label));mobile.append(b)} }
+add('⌂  Accueil','home');add('✓  Tâches','tasks');add('◉  Missions','missions');add('✦  Galaxie','galaxy');add('◎  Intelligence','intelligence');add('⌕  Recherche assistée','research');add('★  Favoris','favorites');add('◷  Calendrier','calendar');add('▣  Corbeille','trash');function descend(parent,depth=0){for(const f of folders.filter(f=>f.parent_id===parent&&!added.has(f.id))){add((depth?'↳  ':'▰  ')+f.name,f.id,depth>0);descend(f.id,depth+1)}}const order=['projects','knowledge','skills','appointments','documents','goals','decisions','reports','history','relations','settings'];for(const k of order){const f=folders.find(f=>f.id===k);if(f){add('▰  '+f.name,k);descend(k,1)}}descend(null);const mobile=$('mobile-nav');mobile.replaceChildren();for(const [symbol,label,id] of [['⌂','Accueil','home'],['◈','Projets','projects'],['✦','Galaxie','galaxy'],['◷','Agenda','calendar']]){const b=button('',()=>go(id),view===id||view.startsWith(id+'-')||(id==='projects'&&view.startsWith('project:'))?'active':'');b.append(make('span',symbol),make('small',label));mobile.append(b)} }
 async function refreshFolders(){folders=await api('folders');nav();}
 function writable(){return scope==='write'}
 function sizeSidebar(){const edge=$('app-header').getBoundingClientRect?.().bottom;if(Number.isFinite(edge)&&edge>0)$('sidebar').style.setProperty('--sidebar-top',Math.ceil(edge)+'px');}
@@ -181,9 +181,9 @@ async function load(append=false){
  try{
  status('Chargement…');if(!append){$('dashboard').replaceChildren();$('items').replaceChildren();setTools();page=0;items=[];}
  $('more').hidden=true;const f=folders.find(f=>f.id===browse);
- const name=term?'Recherche':({home:'Accueil',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille',missions:'Missions',galaxy:'Galaxie',intelligence:'Intelligence'}[browse]||f?.name||'Projet');
+ const name=term?'Recherche':({home:'Accueil',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille',missions:'Missions',galaxy:'Galaxie',intelligence:'Intelligence',research:'Recherche assistée'}[browse]||f?.name||'Projet');
  setPage(name, f?.parent_id?folders.find(x=>x.id===f.parent_id)?.name||'BIBLIOTHÈQUE':'ESPACE PERSONNEL');
- $('node-new').hidden=!writable()||['history','relations','settings','trash','missions','galaxy','intelligence'].includes(browse)&&!term;
+ $('node-new').hidden=!writable()||['history','relations','settings','trash','missions','galaxy','intelligence','research'].includes(browse)&&!term;
  
  if(browse==='galaxy'&&!term){
   const root=make('div',undefined,'galaxy-panel');$('dashboard').append(root);
@@ -193,6 +193,7 @@ async function load(append=false){
   const newIds=galaxyKnown&&!data.partial?data.nodes.filter(n=>!galaxyKnown.has(n.id)).map(n=>n.id):[];galaxyKnown=data.partial?null:new Set(data.nodes.map(n=>n.id));
   galaxyCleanup=mountGalaxy(root,data,async id=>{try{if(!confirmDiscard())return;const node=await api('nodes/'+id);requestCurrent(run);await openEditor(node)}catch(e){if(run===sequence)status(e.message);}},{newIds});const evolution=await request('memory-evolution');requestCurrent(run);renderEvolution(panel('Historique de la galaxie','Mesures quotidiennes de la mémoire.'),evolution);return status('');
  }
+ if(browse==='research'&&!term){renderResearch(panel('Assistant de recherche','Croise les fiches et le texte des documents indexés. Vérifie les extraits avant de conclure.'),run,signal);return status('');}
  if(browse==='intelligence'&&!term){await renderIntelligence(request,run);return status('');}
  if(browse==='missions'&&!term){await renderMissionBoard(request,run);return status('');}
  if(browse==='settings'&&!term){
@@ -210,7 +211,7 @@ async function load(append=false){
   const data=await request('overview');requestCurrent(run);
   const galaxyEntry=button('',()=>go('galaxy'),'galaxy-entry');galaxyEntry.append(make('span','✦','galaxy-entry-mark'));const galaxyCopy=make('span',undefined,'galaxy-entry-copy');galaxyCopy.append(make('strong','Galaxie de la mémoire'),make('small',countRows(data.counts,'project')+' projets · '+countRows(data.counts,'knowledge')+' connaissances'));galaxyEntry.append(galaxyCopy,make('span','↗','galaxy-entry-arrow'));$('dashboard').append(galaxyEntry);
   const metrics=make('div',undefined,'stats');for(const [label,val,id] of [['Projets',countRows(data.counts,'project'),'projects'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks'],['Connaissances',countRows(data.counts,'knowledge'),'knowledge']]){const card=button('',()=>go(id),'metric');card.append(make('small',label),make('b',String(val)));metrics.append(card)}$('dashboard').append(metrics);
-  const actions=make('div',undefined,'quick-actions');actions.append(quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'),quick('◎  Intelligence','intelligence'));$('dashboard').append(actions);
+  const actions=make('div',undefined,'quick-actions');actions.append(quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'),quick('◎  Intelligence','intelligence'),quick('⌕  Recherche assistée','research'));$('dashboard').append(actions);
   if(isOwner){await renderUsage(request,run);requestCurrent(run);}
   const projects=section('Projets récents');const tiles=make('div',undefined,'project-grid');for(const p of data.projects)tiles.append(projectCard(p));if(!data.projects.length)tiles.append(make('p','Aucun projet enregistré.'));projects.append(tiles);
   const agenda=section('Prochains rendez-vous');for(const a of data.upcoming)agenda.append(itemCard(a));if(!data.upcoming.length)agenda.append(make('p','Aucun rendez-vous à venir.'));
@@ -294,6 +295,30 @@ async function renderTaskValidation(n,run){
  appendOptions(select,[['','Choisir un rapport'],...reports.filter(r=>r.status!=='archived').map(r=>[r.id,r.title])]);reason.placeholder='Résultat réellement vérifié';reason.maxLength=1200;manual.placeholder='ID d’un rapport plus ancien (facultatif)';
  const validate=button('Valider la tâche avec rapport',async()=>{if(editorDirty)return $('editor-error').textContent='Enregistre les modifications avant validation.';const reportId=manual.value.trim()||select.value;if(!reportId||!reason.value.trim())return $('editor-error').textContent='Rapport et justification requis.';if(!confirm('Confirmer la réalisation de cette tâche ?'))return;validate.disabled=true;try{const updated=await api('roadmap-task-validation','PATCH',{id:n.id,revision:n.revision,report_id:reportId,reason:reason.value,confirmed:true});await openEditor(updated);await load();}catch(e){if(run===editorSequence)$('editor-error').textContent=e.message;}finally{validate.disabled=false;}},'primary');
  root.append(select,manual,reason,validate);
+}
+function renderResearch(root,run,signal){
+ const q=make('input'),match=make('select'),message=make('p'),results=make('div',undefined,'document-results'),comparison=make('div',undefined,'document-results');
+ q.maxLength=200;q.placeholder='Question ou mots-clés (1 à 8 mots significatifs)';q.setAttribute('aria-label','Question de recherche');match.setAttribute('aria-label','Correspondance des mots');appendOptions(match,[['any','Au moins un mot'],['all','Tous les mots']]);match.value='any';message.setAttribute('role','status');
+ const selected=new Set();let params=null,epoch=0,comparing=false;
+ const compare=button('Comparer les documents',async()=>{
+  if(comparing||selected.size<2||run!==sequence)return;
+  comparing=true;compare.disabled=true;const generation=epoch,opts=new URLSearchParams(params);for(const id of selected)opts.append('ids',id);comparison.replaceChildren(make('p','Comparaison…'));
+  try{const data=await api('research-compare?'+opts,'GET',undefined,signal);if(run!==sequence||generation!==epoch)return;
+   comparison.replaceChildren(make('h3','Comparaison des extraits'),make('p',data.notice));
+   const labels={matched:'Passage trouvé',no_match:'Aucun passage correspondant',not_indexed:'Texte non indexé',unavailable:'Document indisponible',changed:'Document modifié — relancer'};
+   for(const hit of data.documents){const card=make('div',undefined,'document-result');card.append(make('strong',hit.title||hit.id),make('small',labels[hit.status]||hit.status));if(hit.filename)card.append(make('small',hit.filename));if(hit.excerpt)card.append(make('p',hit.excerpt+(hit.excerpt_truncated?' …':'')));if(!['unavailable','changed'].includes(hit.status))card.append(relatedButton(hit.id,'Ouvrir la source'));comparison.append(card);}
+  }catch(e){if(run===sequence&&generation===epoch)comparison.replaceChildren(make('p',e.message));}finally{if(generation===epoch){comparing=false;compare.disabled=selected.size<2;}}
+ },'primary');compare.disabled=true;
+ const start=button('Rechercher les sources',async()=>{
+  if(run!==sequence)return;const generation=++epoch;params={q:q.value.trim(),match:match.value};selected.clear();comparing=false;compare.disabled=true;comparison.replaceChildren();results.replaceChildren();start.disabled=true;message.textContent='Recherche…';
+  try{const data=await api('research-context?'+new URLSearchParams(params),'GET',undefined,signal);if(run!==sequence||generation!==epoch)return;
+   message.textContent=data.sources.length+' source(s) · '+(data.truncated?'résultats partiels · ':'')+'mode '+data.mode+' · '+data.notice;
+   for(const hit of data.sources){const card=make('div',undefined,'document-result');card.append(make('strong',hit.title),make('small',(hit.filename||types[hit.type]||hit.type)+' · révision '+hit.revision),make('p',hit.excerpt),relatedButton(hit.id,'Ouvrir la source'));
+    if(hit.source==='attachment'){const pick=button('Sélectionner pour comparer',()=>{if(comparing)return;if(selected.has(hit.id)){selected.delete(hit.id);pick.textContent='Sélectionner pour comparer';pick.setAttribute('aria-pressed','false');}else if(selected.size<4){selected.add(hit.id);pick.textContent='Retirer de la comparaison';pick.setAttribute('aria-pressed','true');}compare.disabled=selected.size<2;comparison.replaceChildren();});pick.setAttribute('aria-pressed','false');card.append(pick);}results.append(card);
+   }
+  }catch(e){if(run===sequence&&generation===epoch)message.textContent=e.message;}finally{if(generation===epoch)start.disabled=false;}
+ },'primary');
+ root.append(q,match,start,message,results,make('p','Sélectionne 2 à 4 documents trouvés pour comparer leurs extraits.'),compare,comparison);
 }
 function renderDocumentSearch(root,run){
  const q=make('input'),format=make('select'),match=make('select'),results=make('div',undefined,'document-results'),message=make('p');
