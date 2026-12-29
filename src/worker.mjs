@@ -9,6 +9,7 @@ import {ShareError,collaboratorKey,shareOwner,shareRoute,sharedTools} from './co
 import {validInput} from './mcp-input.mjs';
 import {DocumentError,uploadFile,fileInfo,downloadFile,ftsQuery,suggestedMemory,saveDocumentAnalysis,documentDigest} from './documents.mjs';
 import {searchDocuments,readDocument,findDocumentPassages} from './document-search.mjs';
+import {researchContext,compareResearchDocuments} from './research.mjs';
 import {automationStatus} from './automations.mjs';
 const BACKUP_TABLES=['folders','nodes','relations','history','automation_runs','github_events','document_files'];
 const TYPES=['note','project','knowledge','skill','appointment','document','goal','task','decision','report'];
@@ -114,7 +115,7 @@ const profileSchema={type:'string',enum:Object.keys(PROFILES)};
 const budgetSchema={type:'integer',minimum:1500,maximum:20000};
 const pageSchema={mode:profileSchema,max_chars:budgetSchema,limit:{type:'integer',minimum:1,maximum:50},offset:{type:'integer',minimum:0,maximum:100000}};
 const revisionSchema={type:'integer',minimum:1};
-const optimizedTools=new Set(['search','search_memory','project_context','mission_context','smart_prepare_mission','prepare_mission','document_info','list_appointments','relations']);
+const optimizedTools=new Set(['research_context','compare_research_documents','search','search_memory','project_context','mission_context','smart_prepare_mission','prepare_mission','document_info','list_appointments','relations']);
 async function searchCompact(e,a,p,appointment=false){
  const rows=await listNodes(e,new URLSearchParams({q:a.q||'',...(appointment?{type:'appointment'}:a.type?{type:a.type}:{}),...(a.project_id?{project:a.project_id}:{}),...(appointment&&a.from&&a.to?{from:a.from,to:a.to}:{}),limit:String(p.limit),offset:String(p.offset)}),true);
  return packRows(rows.map(n=>compactNode(n,p)),p.max_chars);
@@ -219,6 +220,8 @@ const toolset=[
  ['archive_memory_duplicate','Archiver un doublon strict après confirmation, sans transfert ni suppression.',true,{id:schemas.key,keep_id:schemas.key,revision:revisionSchema,keep_revision:revisionSchema,confirmed:{type:'boolean'}},['id','keep_id','revision','keep_revision','confirmed'],qualityMemory.consolidate],
  ['memory_version','Lire une ancienne version de fiche à partir de son identifiant de journal',false,{id:schemas.key,history_id:{type:'integer',minimum:1}},['id','history_id'],(e,a)=>memoryVersion(e,a.id,a.history_id)],
  ['search_memory','Recherche FTS avec synonymes locaux (pas d’embeddings), extraits et IDs. search_mode lexical pour recherche stricte. mode/limit/offset/max_chars optionnels ; continuer avec next_offset.',false,{q:schemas.query,type:schemas.nodeType,project_id:schemas.key,search_mode:{type:'string',enum:['lexical','concepts']},...pageSchema},['q'],memorySearchCompact],
+ ['research_context','Dossier de recherche croisée : extraits de fiches et pièces jointes, sources et révisions. Sans IA générative, budget de contexte.',false,{q:schemas.query,match:{type:'string',enum:['all','any']},project_id:schemas.key,mode:profileSchema,max_chars:budgetSchema,limit:{type:'integer',minimum:1,maximum:10}},['q'],researchContext],
+ ['compare_research_documents','Comparer 2 à 4 documents actifs sur une requête lexicale. Statuts et extraits sourcés ; aucune contradiction certaine.',false,{q:schemas.query,ids:{type:'array',items:schemas.key,minItems:2,maxItems:4},match:{type:'string',enum:['all','any']},mode:profileSchema,max_chars:budgetSchema},['q','ids'],compareResearchDocuments],
  ['search_documents','Recherche lexicale dans les pièces jointes indexées ; filtres format/projet, mots ou phrase, extraits bornés.',false,{q:schemas.query,match:{type:'string',enum:['words','phrase']},format:{type:'string',enum:['all','pdf','image','text']},project_id:schemas.key,limit:{type:'integer',minimum:1,maximum:10},offset:{type:'integer',minimum:0,maximum:10000}},['q'],searchDocuments],
  ['read_document_section','Lire une section indexée avec repère de page déclaré, pagination Unicode et révision facultative.',false,{id:schemas.key,section:{type:'integer',minimum:0,maximum:14},offset:{type:'integer',minimum:0,maximum:50000},limit:{type:'integer',minimum:1,maximum:3000},revision:{type:'integer',minimum:0}},['id'],async(e,a)=>readDocument(e,await getNode(e,a.id),a)],
  ['find_document_passages','Rechercher des mots ou une phrase dans les sections indexées d’un document ; une correspondance par section.',false,{id:schemas.key,q:schemas.query,match:{type:'string',enum:['words','phrase']},offset:{type:'integer',minimum:0,maximum:15},limit:{type:'integer',minimum:1,maximum:15}},['id','q'],async(e,a)=>findDocumentPassages(e,await getNode(e,a.id),a)],
@@ -255,7 +258,7 @@ export async function mcp(req,env,s,tools=toolset){
  if(!obj(a)||a.jsonrpc!=='2.0'||typeof a.method!=='string'||!a.method||(rid!==undefined&&!validId))return error(-32600,'Invalid request',400);
  if(rid===undefined)return new Response(null,{status:202,headers:{'Cache-Control':'no-store'}});
  if(a.params!==undefined&&!obj(a.params))return error(-32602,'Invalid params');
- if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.18.0'},capabilities:{tools:{}}});
+ if(a.method==='initialize')return result({protocolVersion:versions.includes(a.params?.protocolVersion)?a.params.protocolVersion:versions.at(-1),serverInfo:{name:'Second Brain OS',version:'0.21.0'},capabilities:{tools:{}}});
  if(a.method==='ping')return result({});
  if(a.method==='tools/list')return result({tools:tools.filter(t=>!t[2]||s==='write').map(t=>({name:t[0],description:t[1],inputSchema:inputSchema(t),annotations:{readOnlyHint:!t[2],destructiveHint:t[0]==='archive_memory_duplicate',openWorldHint:false}}))});
  if(a.method==='tools/call'){
@@ -282,6 +285,8 @@ async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method
  const s=scope(req,env);if(p==='/mcp')return mcp(req,env,s);if(m!=='GET')write(s);
  const review=p.match(/^\/api\/nodes\/([^/]+)\/(review|versions\/([0-9]+))$/);if(review&&m==='GET')return json(review[2]==='review'?await memoryReview(env,review[1]):await memoryVersion(env,review[1],Number(review[3])));
  const readArgs=()=>Object.fromEntries([...u.searchParams].map(([k,v])=>[k,['limit','offset','section','revision'].includes(k)?(v.trim()?Number(v):NaN):v]));
+ if(p==='/api/research-context'&&m==='GET'){const a=readArgs();if(u.searchParams.has('max_chars'))a.max_chars=Number(u.searchParams.get('max_chars'));if(!validInput(a,{type:'object',properties:{q:schemas.query,match:{type:'string',enum:['all','any']},project_id:schemas.key,mode:profileSchema,max_chars:budgetSchema,limit:{type:'integer',minimum:1,maximum:10}},required:['q'],additionalProperties:false}))fail(400,'Paramètres de recherche invalides');return json(await researchContext(env,a,await policyFor(env,a)));}
+ if(p==='/api/research-compare'&&m==='GET'){const a=readArgs();a.ids=u.searchParams.getAll('ids');if(u.searchParams.has('max_chars'))a.max_chars=Number(u.searchParams.get('max_chars'));if(!validInput(a,{type:'object',properties:{q:schemas.query,ids:{type:'array',items:schemas.key,maxItems:4},match:{type:'string',enum:['all','any']},mode:profileSchema,max_chars:budgetSchema},required:['q','ids'],additionalProperties:false}))fail(400,'Paramètres de comparaison invalides');return json(await compareResearchDocuments(env,a,await policyFor(env,a)));}
  if(p==='/api/document-search'&&m==='GET')return json(await searchDocuments(env,readArgs()));
  const passage=p.match(/^\/api\/nodes\/([^/]+)\/(file-reader|file-passages)$/);
  if(passage&&m==='GET'){const node=await getNode(env,passage[1]);return json(await (passage[2]==='file-reader'?readDocument:findDocumentPassages)(env,node,readArgs()));}

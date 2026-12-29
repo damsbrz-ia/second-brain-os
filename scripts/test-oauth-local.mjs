@@ -215,6 +215,12 @@ try{
  const passages20=await missionCall('find_document_passages',{id:doc19.id,q:'spectroscopie'},doc19Read.access_token);assert.equal(passages20.results[0].page,1);
  assert.ok(!guestTools.some(t=>['search_documents','read_document_section','find_document_passages'].includes(t.name)));
  console.log('PASS V0.20 OAuth D1 document search, section reader, passages, guest isolation');
+ const note21=await (await postJson('/api/nodes',{type:'knowledge',title:'Fixture recherche',content:'Spectroscopie documentaire unique.'},OWNER)).json();
+ const ctx21=await missionCall('research_context',{q:'spectroscopie',max_chars:1500},doc19Read.access_token);
+ assert.ok(ctx21.sources.some(r=>r.id===doc19.id&&r.source==='attachment'));assert.ok(ctx21.sources.some(r=>r.id===note21.id&&r.source==='content'));assert.ok(JSON.stringify(ctx21).length<=1500);
+ const compare21=await missionCall('compare_research_documents',{q:'spectroscopie',ids:[doc19.id,note21.id]},doc19Read.access_token);assert.deepEqual(compare21.documents.map(r=>r.status),['matched','unavailable']);
+ assert.ok(!guestTools.some(t=>['research_context','compare_research_documents'].includes(t.name)));
+ console.log('PASS V0.21 OAuth D1 cross-source research, comparison, budget and guest isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
 

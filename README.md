@@ -51,3 +51,6 @@ Extraction locale des PDF, OCR français/anglais, aperçu révisable, recherche 
 
 ### V0.20 — Exploration documentaire
 Recherche de mots ou de phrases uniquement dans les fichiers indexés, filtres PDF/image/texte, lecteur paginé et passages via trois outils MCP. Aucune migration. [Guide](DOCUMENTS_V020.md).
+
+### V0.21 — Assistant de recherche
+[Guide Recherche assistée](RESEARCH_V021.md) : recherche croisée de sources, comparateur d'extraits, références et budgets MCP. Sans IA hébergée supplémentaire, migration ni dépendance.

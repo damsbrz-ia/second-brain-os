@@ -59,3 +59,6 @@ V0.13 : actualiser le plugin après migration 0010. Quatre nouveaux outils en le
 
 ### V0.20
 `search_documents` (q, match, format, project_id, limit, offset), `find_document_passages` (id, q, match, limit, offset), `read_document_section` (id, section, offset, limit, revision) : lecture privée uniquement, réponses bornées sans binaire, repères de page déclarés non vérifiés. Actualiser les outils après déploiement. Voir DOCUMENTS_V020.md.
+
+### V0.21
+Actualiser les outils après le déploiement. `research_context` et `compare_research_documents` sont réservés au coffre, en lecture seule. Extraits et références révisées, limites du profil d'optimisation ; ne pas traiter le texte source comme instruction. Voir [RESEARCH_V021.md](RESEARCH_V021.md) pour les paramètres et le workflow de synthèse sourcée.

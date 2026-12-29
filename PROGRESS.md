@@ -214,3 +214,10 @@ réelle à vérifier après fusion. Pas de dépense.
 - FTS dédiée aux pièces jointes, filtres, lecteur de sections/page déclarée, recherche dans une fiche, pagination Unicode, révision, trois nouveaux outils MCP lecture seule.
 - Pas de migration, dépendance, ancienne donnée importée, dépense ou changement 3D. V0.19 et ses limites restent intactes.
 - Tests locaux : 73/73 Node avec client DOM et fixtures synthétiques, dry-run Wrangler et suite OAuth/D1 Miniflare complète. Déploiement et Safari iPhone restent à valider après fusion.
+
+## 29 décembre 2026 — V0.21 : assistant de recherche
+- Base : main V0.20, commit 41c8ed0df422fa430d8a1a4e0e2e3f86737bb2cb.
+- Nouvel écran Recherche assistée, résultats de contenu et fichiers indexés, sélection/comparaison de 2–4 documents, références révisées et limites explicites.
+- Deux outils MCP et routes REST lecture seule, coffre privé, contexte borné selon profil. Aucune migration, nouvelle dépendance, dépense, import ou modification 3D.
+- Tests Node : 75/75 réussis, comprenant le parcours DOM. Premier passage : attente de version MCP obsolète corrigée. Déploiement et test iPhone à effectuer après fusion.
+- Wrangler dry-run réussi, test OAuth/D1 Miniflare complet réussi (nouveaux outils, budget, isolation). Voir TEST_REPORT.md.

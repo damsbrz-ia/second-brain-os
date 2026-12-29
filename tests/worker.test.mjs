@@ -204,7 +204,7 @@ test('V0.7 export interrompt une collecte avec modification concurrente',async()
 test('V0.8 MCP : contrat des arguments, notification sans écriture et version',async()=>{
  const {call,env}=setup();
  const rpc=(method,params={},id='req')=>call('/mcp','POST',{jsonrpc:'2.0',...(id===false?{}:{id}),method,params},env.WRITE_TOKEN);
- assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.18.0');
+ assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25'})).data.result.serverInfo.version,'0.21.0');
  const badType=await rpc('tools/call',{name:'search',arguments:{type:'autre'}});
  assert.equal(badType.data.error.code,-32602);
  const extra=await rpc('tools/call',{name:'create_node',arguments:{node:{type:'note',title:'Non',unexpected:true}}});
@@ -689,4 +689,35 @@ test('V0.20 — repères modifiés, sections non certifiées et absence de passa
  assert.equal((await call(path+'-passages?q=spectroscopie%20quantique')).data.results.length,0);
  assert.equal((await call(path+'-reader?section=14')).status,404);
  assert.equal((await call(path+'-reader?limit=99999')).status,400);
+});
+test('V0.21 recherche croisée : contenu, accents, projet, budget, archives et ACL',async()=>{
+ const {call,env}=setup();const project=(await create(call,'project','Projet local')).data;
+ const k=(await create(call,'knowledge','Connaissance',{content:'Électromagnétisme expérimental',project_id:project.id})).data;
+ const d=(await create(call,'document','Document',{project_id:project.id})).data;
+ const title=(await create(call,'knowledge','Électromagnétisme',{content:'autre'})).data;
+ const archived=(await create(call,'note','Archive',{content:'électromagnétisme',status:'archived'})).data;
+ const deleted=(await create(call,'note','Corbeille',{content:'électromagnétisme'})).data;
+ await call('/api/nodes/'+deleted.id,'DELETE');
+ assert.equal((await call('/api/nodes/'+d.id+'/file','POST',{filename:'source.txt',data_base64:Buffer.from('électromagnétisme expérimental et résultat').toString('base64')})).status,201);
+ const q='/api/research-context?q=electromagnetisme%20experimental&match=all&max_chars=1500';
+ assert.equal((await call(q,'GET',undefined,'')).status,401);
+ const r=await call(q,'GET',undefined,env.READ_TOKEN);assert.equal(r.status,200,JSON.stringify(r.data));assert.ok(JSON.stringify(r.data).length<=1500);assert.deepEqual(r.data.sources.map(x=>x.id),[k.id,d.id]);assert.equal(r.data.sources[1].filename,'source.txt');assert.equal(r.data.sources[0].revision,1);
+ assert.equal((await call(q+'&project_id='+project.id)).data.sources.length,2);
+ assert.equal((await call(q+'&project_id=missing')).data.sources.length,0);
+ assert.equal((await call('/api/research-context?q=de%20la')).status,400);
+ assert.equal((await call('/api/research-context?q=abc&max_chars=1499')).status,400);
+ const inject=await call('/api/research-context?q='+encodeURIComponent('" OR * --'));assert.equal(inject.status,200);assert.equal(inject.data.sources.length,0);
+ const rpc=await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'research_context',arguments:{q:'electromagnetisme'}}},env.READ_TOKEN);
+ assert.deepEqual(JSON.parse(rpc.data.result.content[0].text).sources.map(x=>x.id),[k.id,d.id]);
+});
+test('V0.21 comparaison : résultats explicites, documents non indexés et confidentialité',async()=>{
+ const {call,env}=setup();const docs=[];for(let i=0;i<4;i++)docs.push((await create(call,'document','Fixture '+i)).data);
+ for(const [i,t] of [[0,'Spectroscopie '+ 'texte '.repeat(400)],[1,'Autre document']])assert.equal((await call('/api/nodes/'+docs[i].id+'/file','POST',{filename:'test.txt',data_base64:Buffer.from(t).toString('base64')})).status,201);
+ await call('/api/nodes/'+docs[3].id,'DELETE');
+ const q='/api/research-compare?'+new URLSearchParams([['q','spectroscopie'],['max_chars','1500'],...docs.map(d=>['ids',d.id])]);
+ const r=await call(q,'GET',undefined,env.READ_TOKEN);assert.equal(r.status,200,JSON.stringify(r.data));assert.ok(JSON.stringify(r.data).length<=1500);assert.deepEqual(r.data.documents.map(x=>x.status),['matched','no_match','not_indexed','unavailable']);assert.ok(r.data.documents[0].excerpt.toLowerCase().includes('spectroscopie'));assert.deepEqual(r.data.documents[3],{id:docs[3].id,status:'unavailable'});
+ assert.equal((await call(q,'GET',undefined,'')).status,401);
+ assert.equal((await call('/api/research-compare?q=spectroscopie&ids='+docs[0].id+'&ids='+docs[0].id)).status,400);
+ const rpc=await call('/mcp','POST',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'compare_research_documents',arguments:{q:'spectroscopie',ids:docs.map(d=>d.id)}}},env.READ_TOKEN);
+ assert.equal(JSON.parse(rpc.data.result.content[0].text).documents[0].status,'matched');
 });
