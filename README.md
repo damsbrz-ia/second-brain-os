@@ -48,3 +48,6 @@ Recherche FTS enrichie de synonymes locaux, relecture déclarée, comparaison et
 
 ### V0.19 — Intelligence documentaire
 Extraction locale des PDF, OCR français/anglais, aperçu révisable, recherche dans les pièces jointes, aperçu extractif via MCP. Migration additive 0013. [Guide et limites](DOCUMENTS_V019.md).
+
+### V0.20 — Exploration documentaire
+Recherche de mots ou de phrases uniquement dans les fichiers indexés, filtres PDF/image/texte, lecteur paginé et passages via trois outils MCP. Aucune migration. [Guide](DOCUMENTS_V020.md).

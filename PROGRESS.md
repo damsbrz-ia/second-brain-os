@@ -208,3 +208,9 @@ réelle à vérifier après fusion. Pas de dépense.
 - PDF.js et Tesseract.js auto-hébergés ; extraction locale, limites mobiles, aperçu/correction/confirmation, FTS, aperçu extractif, sauvegarde et audit de réindexation.
 - Migration additive 0013, droits écriture/lecture et révision contrôlés ; aucun import, dépense ou nouvelle ressource Cloudflare. Guide DOCUMENTS_V019.md.
 - Tests locaux : 71/71 Node, Chromium sur PDF natif, PNG OCR, PDF scanné, aucune requête externe ; dry-run Wrangler et OAuth/D1 local. Production et Safari iPhone restent à vérifier.
+
+## 28 décembre 2026 — V0.20 : exploration documentaire
+- Base main V0.19 fusionnée (747eac8644bce4a88f0b466ab8bf3d2dfb045e19).
+- FTS dédiée aux pièces jointes, filtres, lecteur de sections/page déclarée, recherche dans une fiche, pagination Unicode, révision, trois nouveaux outils MCP lecture seule.
+- Pas de migration, dépendance, ancienne donnée importée, dépense ou changement 3D. V0.19 et ses limites restent intactes.
+- Tests locaux : 73/73 Node avec client DOM et fixtures synthétiques, dry-run Wrangler et suite OAuth/D1 Miniflare complète. Déploiement et Safari iPhone restent à valider après fusion.

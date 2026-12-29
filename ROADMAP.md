@@ -10,3 +10,5 @@
 Aucun pourcentage arbitraire : progression fonctionnelle par tâches réelles de chaque projet, état des phases selon preuves. Pas de 3D dans cette livraison.
 
 - V0.19 : intelligence documentaire (PDF natifs, OCR local, index FTS, aperçu extractif, sauvegarde). Développement/test local réalisé ; fusion, Cloudflare et validation iPhone restent à faire.
+
+- V0.20 : exploration documentaire, recherche dédiée et passages, lecteur de texte paginé et MCP. Développement/test local réalisés ; fusion et vérification sur iPhone restantes.

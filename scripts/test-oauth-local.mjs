@@ -210,6 +210,11 @@ try{
  assert.ok((await missionCall('search_memory',{q:'spectroscopie'},doc19Read.access_token)).results.some(n=>n.id===doc19.id));
  assert.ok(!guestTools.some(t=>t.name==='document_digest'));
  console.log('PASS V0.19 local D1 confirmed index, FTS and OAuth document digest, guest isolation');
+ const search20=await missionCall('search_documents',{q:'spectroscopie documentaire',match:'phrase',format:'pdf'},doc19Read.access_token);assert.equal(search20.results[0].id,doc19.id);
+ const read20=await missionCall('read_document_section',{id:doc19.id,section:0},doc19Read.access_token);assert.equal(read20.page,1);assert.ok(read20.text.includes('Spectroscopie'));
+ const passages20=await missionCall('find_document_passages',{id:doc19.id,q:'spectroscopie'},doc19Read.access_token);assert.equal(passages20.results[0].page,1);
+ assert.ok(!guestTools.some(t=>['search_documents','read_document_section','find_document_passages'].includes(t.name)));
+ console.log('PASS V0.20 OAuth D1 document search, section reader, passages, guest isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
 

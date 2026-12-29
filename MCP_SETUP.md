@@ -56,3 +56,6 @@ V0.13 : actualiser le plugin après migration 0010. Quatre nouveaux outils en le
 
 ### V0.19
 `document_digest(id)` : lecture privée uniquement, aperçu extractif borné des pièces jointes indexées, mots fréquents, provenance et repères page où présents ; contenu non vérifié. Réactualiser les outils après déploiement. `document_info` conserve sa pagination et renvoie aussi l'état d'analyse. L'OCR se lance dans l'interface, pas via MCP. Les espaces invités restent isolés.
+
+### V0.20
+`search_documents` (q, match, format, project_id, limit, offset), `find_document_passages` (id, q, match, limit, offset), `read_document_section` (id, section, offset, limit, revision) : lecture privée uniquement, réponses bornées sans binaire, repères de page déclarés non vérifiés. Actualiser les outils après déploiement. Voir DOCUMENTS_V020.md.
