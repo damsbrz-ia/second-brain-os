@@ -126,3 +126,10 @@ Le test OAuth local utilise Miniflare et le bundle Wrangler dry-run ; statut dé
 - npm run test:oauth réussi en local avec compilation Wrangler sans publication et scénarios OAuth dont accès invité.
 - Contrôle visuel non validé. Le lanceur Chromium local pointe vers un binaire absent et le navigateur distant ne peut pas accéder au serveur local. Pour rejouer avec Chromium installé dans /usr/bin/chromium et Playwright Python, lancer python -m http.server 8558 --bind 127.0.0.1 --directory public puis python scripts/test-v1-browser.py dans un autre terminal. Les réponses API du test navigateur sont synthétiques et isolées.
 - Safari sur iPhone, PWA et production Cloudflare à vérifier après fusion.
+
+## V1.0 — finition LARP · 30 décembre 2026
+- npm test (Node 24) : 82/82 réussis. Le parcours DOM avec Worker/SQLite vérifie que le raccourci galaxie reprend le total et ne crée plus de canevas décoratif, que la couleur de la légende correspond au type, en plus des contrôles existants (navigation, recherche, projets, tâches, agents, workflows, dossiers, menu mobile).
+- Nouveau test : la géométrie WebGL ne dessine aucun point ou lien hors de l'ensemble visible ; zéro étoile/lien pour un coffre vide ; retrait des étoiles synthétiques du shader. Harnais Canvas/WebGL existants et tests de filtrage, navigation, taille et libération des ressources réussis.
+- npm run test:oauth : dry-run Wrangler et scénario local OAuth/D1 Miniflare intégral réussis. Vérification des opérations et de l'isolation, aucun accès de production.
+- Contrôle visuel réel non effectué : le lanceur Chromium est présent mais son exécutable /usr/lib/chromium/chromium est absent. Le harnais DOM et WebGL simulé ne garantissent pas la compilation du shader sur iPhone ni la qualité visuelle. Tester l'accueil à 320/390 px et sur bureau, le menu déroulant, la carte neuronale, la vue 3D, l'immersion, pause/Éco et le retour aux fiches sur Safari après fusion. Pas de test de charge réel.
+- Données synthétiques uniquement dans les tests isolés ; aucune donnée personnelle ajoutée. Aucune publication Cloudflare ni dépense.
