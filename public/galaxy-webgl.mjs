@@ -19,21 +19,15 @@ void main(){
  float arm=pow(.5+.5*cos(angle*2.-length(q)*5.5+n*3.),4.);
  float cloud=pow(max(0.,n-.19),1.9)*exp(-r*.58);
  float lane=1.-smoothstep(.36,.66,filament);
- vec3 col=vec3(.003,.005,.012)+cloud*(vec3(.12,.19,.38)+plane*arm*vec3(.62,.27,.10))*3.5;
+ vec3 col=vec3(.003,.005,.012)+cloud*(vec3(.10,.15,.35)+plane*arm*vec3(.31,.14,.42))*3.5;
  col+=plane*cloud*lane*vec3(.20,.22,.35);
  float scale=clamp(zoom/1.55,.65,2.4);
  float dr=length(vec2(q.x,q.y*3.35));
  float disk=exp(-abs(dr-.24*scale)*31./scale)*(.25+.75*filament);
  float corona=exp(-abs(r-.105*scale)*95./scale);
- col+=disk*vec3(1.,.39,.12)*1.65+corona*vec3(1.,.68,.37)*.80;
+ col+=disk*vec3(.56,.36,1.)*.86+corona*vec3(.88,.55,.31)*.48;
  float hole=1.-smoothstep(.091*scale,.108*scale,r);
  col*=1.-hole*.997;
- // Two static scales, tiny distant suns. No data-sized star is drawn here.
- vec2 grid=(uv+1.)*resolution/5.;float seed=rand(floor(grid));
- float star=step(.987,seed)*exp(-length(fract(grid)-.5)*9.)*(1.-hole);
- vec2 grid2=(uv+1.)*resolution/17.;float seed2=rand(floor(grid2)+11.);
- float star2=step(.973,seed2)*exp(-length(fract(grid2)-.5)*19.)*(1.-hole);
- col+=star*vec3(.57,.70,.95)*.62+star2*vec3(.92,.81,.65)*.78;
  col*=1.-.34*smoothstep(.65,1.75,length(uv));
  gl_FragColor=vec4(1.-exp(-col*1.4),1.);
 
@@ -55,9 +49,9 @@ export const LINE_FRAGMENT=`precision mediump float;varying vec3 color;varying f
 void main(){if(suggested>.5&&fract(phase*14.)>.55)discard;gl_FragColor=vec4(color,mix(.32,.43,suggested));}`;
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
 export function buildGeometry(scene,positions,colors,selectedId,newIds=new Set()){
- const stars=[],confirmed=[],suggested=[];
+ const stars=[],confirmed=[],suggested=[],visible=new Set(scene.nodes.map(n=>n.id));
  for(const n of scene.nodes){const p=positions.get(n.id);if(!p)continue;stars.push(p.x,p.y,p.z,...rgb(colors[n.type]||'#ffffff'),n.importance||1,Number(n.id===selectedId),Number(newIds.has(n.id)));}
- for(const e of scene.edges){if(!['confirmed','suggested'].includes(e.status))continue;const a=positions.get(e.source_id),b=positions.get(e.target_id);if(!a||!b)continue;const s=e.status==='suggested',out=s?suggested:confirmed,c=s?[.47,.65,1]:[1,.49,.21];out.push(a.x,a.y,a.z,...c,1,0,0,b.x,b.y,b.z,...c,1,0,1);}
+ for(const e of scene.edges){if(!['confirmed','suggested'].includes(e.status)||!visible.has(e.source_id)||!visible.has(e.target_id))continue;const a=positions.get(e.source_id),b=positions.get(e.target_id);if(!a||!b)continue;const s=e.status==='suggested',out=s?suggested:confirmed,c=s?[.47,.65,1]:[.76,.66,1];out.push(a.x,a.y,a.z,...c,1,0,0,b.x,b.y,b.z,...c,1,0,1);}
  return {stars:new Float32Array(stars),confirmed:new Float32Array(confirmed),suggested:new Float32Array(suggested)};
 }
 export function renderSize(w,h,dpr=1,eco=false){const d=Math.min(dpr,eco?1:1.3,Math.sqrt((eco?720000:1100000)/Math.max(1,w*h)));return {width:Math.max(1,Math.round(w*d)),height:Math.max(1,Math.round(h*d)),dpr:d};}
