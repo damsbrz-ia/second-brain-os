@@ -245,3 +245,9 @@ réelle à vérifier après fusion. Pas de dépense.
 - Refonte des surfaces, navigation groupée, icône PWA, connexion et Collaboration. Raccourci Galaxie avec illustration calculée localement.
 - Accueil avec quatre compteurs, anneau par type et sept mesures disponibles. Les erreurs de relevé sont isolées. Titre de la vue Tâches corrigé.
 - 81 tests locaux réussis et scénario OAuth local réussi. Contrôle visuel, fusion et déploiement à confirmer. Aucune nouvelle dépendance ni migration.
+
+## 30 décembre 2026 — V1.0, finition visuelle LARP sur les données existantes
+- Base V1 main fusionnée (8cb9b4ecc130a1946e14ccd56a63b7cd4d98f462). Design graphite, accents violet/cyan/orange, accueil et graphiques réels, surfaces, navigation, collaboration et deux visualisations existantes de la galaxie.
+- Raccourci galaxie connecté au total réel des fiches ; suppression de la constellation décorative de 850 points et des étoiles artificielles du fond WebGL. Couleurs des types communes à l'anneau et au graphe. Les suggestions restent distinctes des liens confirmés et masquées par défaut. Les halos et anneaux sont des effets visuels, pas des données.
+- Aucun nouveau mode fictif, donnée privée, import, nouvelle dépendance, migration, dépense ou modification d'API/MCP. Aucun changement de l'animation d'introduction existante.
+- Tests locaux : 82/82 ; dry-run Wrangler et test intégral OAuth/D1 Miniflare réussis. Vérification visuelle Safari/iPhone et rendu WebGL réel à faire après fusion. PR uniquement, pas de déploiement.

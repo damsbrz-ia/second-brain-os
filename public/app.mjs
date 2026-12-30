@@ -1,4 +1,4 @@
-import {collectGalaxy,mountGalaxy} from './galaxy.mjs';
+import {COLORS,collectGalaxy,mountGalaxy} from './galaxy.mjs';
 import {collectBackup,encryptBackup,decryptBackup,verifyBackup,MAX_BACKUP} from './backup.mjs';
 import {parisLocal,parisCandidates,localToIso,monthGrid,monthBounds,coversDay,statuses,projectFolders,statusFolder,countRows,markdownBlocks,inlineTokens} from './ui-logic.mjs';
 const $=id=>document.getElementById(id);
@@ -12,28 +12,6 @@ function status(t=''){$('status').textContent=t}
 async function api(path,method='GET',data,signal){const r=await fetch('/api/'+path,{method,signal,headers:{Authorization:'Bearer '+key,...(data!==undefined?{'Content-Type':'application/json'}:{})},...(data!==undefined?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'Erreur '+r.status);return j}
 function appendOptions(select,entries){select.replaceChildren();for(const [v,label] of entries){const o=make('option',label);o.value=v;select.append(o)}}
 const displayDate=iso=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(iso));
-// Decorative sphere only. The actual graph is loaded on demand in mountGalaxy.
-function constellation(entry){
- const canvas=make('canvas',undefined,'constellation');
- const ctx=canvas.getContext?.('2d');if(!ctx)return;
- canvas.width=800;canvas.height=400;canvas.setAttribute('aria-hidden','true');
- const points=[];
- for(let i=0;i<850;i++){
-  const z=1-2*(i+.5)/850,r=Math.sqrt(1-z*z),a=i*2.399963;
-  const x=400+194*r*Math.cos(a),y=200+194*r*Math.sin(a);
-  const color='hsl('+(185+x*.16)+' 98% 75%)';
-  ctx.strokeStyle=ctx.fillStyle=color;
-  ctx.globalAlpha=.17;
-  for(const j of [21,34,55]){
-   const p=points[i-j];if(!p||Math.hypot(x-p.x,y-p.y)>42)continue;
-   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(x,y);ctx.stroke();
-  }
-  ctx.globalAlpha=.55+.4*z;
-  ctx.beginPath();ctx.arc(x,y,i%17===0?4:1.9,0,Math.PI*2);ctx.fill();
-  points.push({x,y});
- }
- entry.append(canvas);
-}
 function insights(counts,request,run){
  const grid=make('div',undefined,'insights');
  const history=make('section',undefined,'panel trend'),mix=make('section',undefined,'panel mix');
@@ -42,14 +20,13 @@ function insights(counts,request,run){
  mix.append(make('h2','Répartition des fiches'));
  if(!total)mix.append(make('p','Crée ta première fiche pour voir la répartition.'));
  else{
-  const colors=['#46dbed','#ad82ff','#fa81be','#528fff','#51e4b7','#ffc879','#cd9fff','#f99577','#a4dbff','#e1ef86'];
   const ring=make('div',undefined,'ring'),legend=make('ul',undefined,'legend'),stops=[];
   const center=make('span');center.append(make('b',total.toLocaleString('fr-FR')),make('small',total===1?'fiche':'fiches'));ring.append(center);
   let offset=0;
-  Object.entries(types).map(([id,label])=>[label,countRows(counts,id)]).filter(([,n])=>n)
-   .sort((a,b)=>b[1]-a[1]).forEach(([label,n],i)=>{
-    stops.push(colors[i]+' '+offset/total*100+'% '+(offset+n)/total*100+'%');offset+=n;
-    const row=make('li'),dot=make('i');dot.style.background=colors[i];
+  Object.entries(types).map(([id,label])=>[label,countRows(counts,id),COLORS[id]]).filter(([,n])=>n)
+   .sort((a,b)=>b[1]-a[1]).forEach(([label,n,color])=>{
+    stops.push(color+' '+offset/total*100+'% '+(offset+n)/total*100+'%');offset+=n;
+    const row=make('li'),dot=make('i');dot.style.background=color;
     row.append(dot,make('span',label),make('b',n.toLocaleString('fr-FR')));legend.append(row);
    });
   ring.style.background='conic-gradient('+stops.join(',')+')';
@@ -405,9 +382,9 @@ async function load(append=false){
  if(browse==='relations'&&!term){const data=await request('graph?limit=100&offset='+page);requestCurrent(run);if(!append)panel('Relations enregistrées','Les suggestions ne sont pas des faits. Ouvre un élément pour confirmer ou retirer un lien.');for(const r of data.relations){const row=make('div',undefined,'panel relation-row');row.append(make('strong',r.type+' · '+r.status),make('p',r.justification+' · '+Math.round(r.confidence*100)+' %'),relatedButton(r.source_id,'Ouvrir la source'),relatedButton(r.target_id,'Ouvrir la destination'));$('items').append(row)}page+=data.relations.length;$('more').hidden=data.relations.length<100;return status(page+' relations affichées');}
  if(browse==='home'&&!term&&!append){
   const data=await request('overview');requestCurrent(run);
-  const galaxyEntry=button('',()=>go('galaxy'),'galaxy-entry');galaxyEntry.append(make('span','✦','galaxy-entry-mark'));const galaxyCopy=make('span',undefined,'galaxy-entry-copy');galaxyCopy.append(make('strong','Galaxie de la mémoire'),make('small',countRows(data.counts,'project')+' projets · '+countRows(data.counts,'knowledge')+' connaissances'));galaxyEntry.append(galaxyCopy,make('span','↗','galaxy-entry-arrow'));
+  const galaxyEntry=button('',()=>go('galaxy'),'galaxy-entry');galaxyEntry.append(make('span','✦','galaxy-entry-mark'));const galaxyCopy=make('span',undefined,'galaxy-entry-copy');galaxyCopy.append(make('strong','Galaxie de la mémoire'),make('small',countRows(data.counts).toLocaleString('fr-FR')+' fiches enregistrées · Carte neuronale et vue 3D'));galaxyEntry.append(galaxyCopy,make('span','↗','galaxy-entry-arrow'));
   const metrics=make('div',undefined,'stats');for(const [label,val,id] of [['Projets',countRows(data.counts,'project'),'projects'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks'],['Connaissances',countRows(data.counts,'knowledge'),'knowledge'],['Documents',countRows(data.counts,'document'),'documents']]){const card=button('',()=>go(id),'metric');card.append(make('small',label),make('b',String(val)));metrics.append(card)}$('dashboard').append(metrics);
-  insights(data.counts,request,run);constellation(galaxyEntry);$('dashboard').append(galaxyEntry);
+  $('dashboard').append(galaxyEntry);insights(data.counts,request,run);
   const actions=make('div',undefined,'quick-actions');actions.append(quick('◉  Pilotage','pilot'),quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'),quick('↪  Workflows','workflow-engine'),quick('◉  Agents','agents'),quick('◎  Intelligence','intelligence'),quick('⌕  Recherche assistée','research'));$('dashboard').append(actions);
   if(isOwner){await renderUsage(request,run);requestCurrent(run);}
   const projects=section('Projets récents');const tiles=make('div',undefined,'project-grid');for(const p of data.projects)tiles.append(projectCard(p));if(!data.projects.length)tiles.append(make('p','Aucun projet enregistré.'));projects.append(tiles);

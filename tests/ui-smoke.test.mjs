@@ -51,6 +51,13 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  assert.deepEqual(bars.map(e=>e.style['--level']),['0%','100%']);
  assert.equal(graph.children[1].children[1].children[0].children[0].children[0].textContent,'4');
  assert.equal(ids.dashboard.children[0].children.length,4);
+ const galaxyShortcut=ids.dashboard.children.find(e=>e.className==='galaxy-entry');
+ assert.ok(contains(galaxyShortcut,'4 fiches enregistrées'));
+ assert.ok(contains(galaxyShortcut,'Carte neuronale et vue 3D'));
+ assert.ok(!galaxyShortcut.children.some(e=>e.tagName==='CANVAS'));
+ const legend=graph.children[1].children[1].children[1];
+ const {COLORS}=await import('../public/galaxy.mjs');
+ assert.ok(legend.children.some(e=>e.children[1].textContent==='Projet'&&e.children[0].style.background===COLORS.project));
  assert.ok(contains(ids.dashboard,'Documents'));
  ids['app-header'].getBoundingClientRect=()=>({bottom:82.2});await ids['menu-btn'].fire('click');assert.equal(ids['menu-btn'].attrs['aria-expanded'],'true');assert.ok(ids.sidebar._classes.has('open'));assert.equal(ids.sidebar.style['--sidebar-top'],'83px');await ids['menu-btn'].fire('click');assert.equal(ids['menu-btn'].attrs['aria-expanded'],'false');assert.ok(!ids.sidebar._classes.has('open'));await ids['menu-btn'].fire('click');assert.equal(ids.app.hidden,false);assert.equal(ids['page-title'].textContent,'Accueil');assert.ok(contains(ids.dashboard,'Fixture projet'));assert.ok(contains(ids.dashboard,'Consommation MCP'));assert.ok(contains(ids.dashboard,'Cette semaine'));assert.ok(contains(ids.dashboard,'≈ 0'));
  const card=ids.dashboard.children.flatMap(x=>x.children).flatMap(x=>x.children).find(e=>e.tagName==='BUTTON'&&contains(e,'Fixture projet'));

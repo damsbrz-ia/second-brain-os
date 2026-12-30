@@ -53,7 +53,6 @@ input,select,textarea,.toolbar input,.toolbar select,.markdown{background:var(--
 .galaxy-entry:before{display:none}
 .galaxy-entry-mark,.galaxy-entry-arrow{color:#93edff}
 .galaxy-entry-copy{position:relative;text-shadow:0 1px 5px #11172c}
-.constellation{position:absolute;right:9%;top:50%;width:40%;transform:translateY(-50%);z-index:-1;pointer-events:none}
 @media(min-width:1050px){
  .home-dashboard>.quick-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
  .quick-link{white-space:normal}
@@ -69,7 +68,6 @@ input,select,textarea,.toolbar input,.toolbar select,.markdown{background:var(--
  .insights,#dashboard.home-dashboard{gap:12px}
  .insights .panel{padding:17px}
  .columns{min-height:98px}
- .constellation{width:60%;right:-6%;opacity:.66}
  .galaxy-entry-mark{display:none}
  .galaxy-entry-copy{max-width:70%;margin-right:auto}
  .home-dashboard>.quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -95,3 +93,56 @@ input,select,textarea,.toolbar input,.toolbar select,.markdown{background:var(--
 #login-form,#editor,.advanced,.format-tools{background:var(--surface);border-color:var(--line)}
 #login-form input{background:var(--inset)}
 #nav .nav-section:first-child{margin-top:4px}
+
+/* LARP: existing working views, a shared visual vocabulary; no sample data. */
+:root{--bg:#0b0c13;--surface:#141722;--inset:#0d1019;--control:#1c2130;--muted:#aeb6c8;--text:#f2f4fc;--orange:#c8b7ff;--line:#c5d0ff20;--radius:18px;--aurora:linear-gradient(115deg,#c7b5ff,#91cbe9);--cyan:#83e5ed;--violet:#c8b7ff}
+body{background:radial-gradient(ellipse at 75% -10%,#37304f55,transparent 58vh),var(--bg)}
+body:has(.login:not([hidden])){background:radial-gradient(ellipse at 10% 10%,#49345f66,transparent 56%),radial-gradient(ellipse at 100% 95%,#1d4e5e55,transparent 54%),var(--bg)}
+.login{background:#121622;border-radius:26px;box-shadow:0 24px 80px #0009}
+#app-header,#mobile-nav{background:#11141eee}
+#sidebar{background:#10131e;border-color:var(--line)}
+#nav button{border-radius:11px;color:#c5cce0}
+.nav-section{color:#a7a4be;letter-spacing:.085em}
+#nav button.active,#mobile-nav button.active,.pill.active,.token-mode.active{background:#302846;color:#e4d9ff;border-color:#967dc855}
+#nav button.active{box-shadow:inset 3px 0 #b5a0f4}
+#mobile-nav button.active small{color:#e4d9ff}
+.eyebrow,.login a,.text-link,.share-head a{color:var(--violet)}
+.primary,button.primary{color:#151327;background:var(--aurora)}
+.panel,.metric,.project-card,.item,.toolbar,dialog,.dialog-header,.dialog-actions,.share-shell .panel{border-color:var(--line);background:var(--surface);backdrop-filter:none}
+.panel{box-shadow:0 1px 0 #ffffff08}
+.panel :is(.project-card,.item,.metric),.secondary,.icon-btn,.quick-link,.pill,.task-check,.format-tools button,.token-mode,.toolbar button{background:var(--control);border-color:var(--line)}
+input,select,textarea,.toolbar input,.toolbar select,.markdown{background:var(--inset);border-color:#b9c9fb32}
+#workspace{max-width:100%;min-width:0}
+.home-dashboard>.stats .metric{background:linear-gradient(145deg,#222235,#151924);border:1px solid #c8b7ff38;color:var(--text);border-radius:18px;box-shadow:inset 0 2px #c8b7ff}
+.home-dashboard>.stats .metric:nth-child(2){background:linear-gradient(145deg,#192d36,#151924);color:var(--text);border-color:#83e5ed38;box-shadow:inset 0 2px #83e5ed}
+.home-dashboard>.stats .metric:nth-child(3){background:linear-gradient(145deg,#292139,#151924);border-color:#d6a5ff38;box-shadow:inset 0 2px #d6a5ff}
+.home-dashboard>.stats .metric:nth-child(4){background:linear-gradient(145deg,#302529,#151924);border-color:#f6ae7738;box-shadow:inset 0 2px #f6ae77}
+.home-dashboard>.stats .metric:after{content:none}
+.home-dashboard>.stats .metric b{font-variant-numeric:tabular-nums;color:#c8b7ff;font-weight:650}
+.home-dashboard>.stats .metric:nth-child(2) b{color:#83e5ed}
+.home-dashboard>.stats .metric:nth-child(3) b{color:#d6a5ff}
+.home-dashboard>.stats .metric:nth-child(4) b{color:#f6ae77}
+.home-dashboard>.stats small{color:#d0d5e5}
+.home-dashboard .galaxy-entry{min-height:148px;background:radial-gradient(ellipse at 80% 47%,#53417944,transparent 51%),linear-gradient(110deg,#161a2b,#10131e);border-color:#bfa6ff3d}
+.galaxy-entry:before{display:block;right:9%;top:50%;width:30%;height:auto;transform:translateY(-50%) rotate(-24deg) scaleY(.42);border:2px solid #bca3ff66;box-shadow:0 0 28px #bc9aff44,inset 0 0 18px #65d9ff24}
+.galaxy-entry-mark{color:var(--violet);background:#29243c;border-color:#bfa6ff44}
+.galaxy-entry-arrow{color:var(--cyan)}
+.galaxy-entry-copy{max-width:64%;text-shadow:none}
+.galaxy-entry-copy small{color:#c3cade}
+.insights .panel{padding:22px;min-height:235px}
+.columns{background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 25%;margin-top:42px}
+.columns li div{background:linear-gradient(#83e5ed,#7e79ca)}
+.ring span{background:var(--surface)}
+.galaxy-panel,.galaxy-immersive{background:#090b13;border-color:#bfa6ff25}
+.galaxy-stage{background:radial-gradient(ellipse at 50% 50%,#28233b,#080b14 72%);border-color:#bfa6ff38;box-shadow:inset 0 0 40px #0005}
+.galaxy-canvas.neural-map{background:radial-gradient(ellipse at 50% 48%,#252238,#0c101b 75%)}
+.galaxy-controls button,.galaxy-list button{background:var(--control);border-color:var(--line)}
+.galaxy-controls button[aria-pressed=true]{color:var(--violet);border-color:#c8b7ff90}
+.galaxy-detail{background:var(--surface);border:1px solid var(--line)}
+.galaxy-immersive .galaxy-controls{background:#11141eee}
+.galaxy-type{font-weight:600}
+@media(min-width:1091px){#dashboard.home-dashboard{gap:20px}.insights{gap:20px}.home-dashboard>.stats{gap:14px}}
+@media(max-width:1090px){.insights{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.home-dashboard .galaxy-entry{min-height:116px}.galaxy-entry-copy{max-width:80%}.galaxy-entry:before{right:-8%;width:45%;opacity:.48}.insights .panel{padding:17px;min-height:0}.home-dashboard>.stats .metric{min-height:96px}.galaxy-controls button{min-height:44px}.home-dashboard>.stats{gap:8px}}
+@media(hover:hover){#nav button:hover,.quick-link:hover,.project-card:hover,.item:hover{background:#262a3b}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#app-header,#mobile-nav,.galaxy-immersive .galaxy-controls{background:#11141e;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:#d3d9ee77}}

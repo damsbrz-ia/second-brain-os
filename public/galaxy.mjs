@@ -56,7 +56,7 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
  let renderer=createWebGLRenderer(gpu),paused=!!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,immersive=false,flight=null,last=0,dirty=true,ratio=1,eco=true,arrivalStart=null,coast=null,sceneClock=0,clockLast=null;
  const added=new Set(newIds),zero={x:0,y:0,z:0};
  function active(){return renderer&&!camera.flat?gpu:canvas;}
- function sync(){gpu.hidden=active()!==gpu;canvas.hidden=active()!==canvas;mode.textContent=camera.flat?'Carte neuronale · Groupes par projet ou type, traits = relations enregistrées. Glisser pour déplacer, pincer pour zoomer.':(renderer?'WebGL':'Canvas')+' · Vue 3D';canvas.className='galaxy-canvas'+(camera.flat?' neural-map':'');}
+ function sync(){gpu.hidden=active()!==gpu;canvas.hidden=active()!==canvas;mode.textContent=camera.flat?'Carte neuronale · Chaque point est une fiche réelle. Glisser pour déplacer, pincer pour zoomer.':(renderer?'WebGL':'Canvas')+' · Vue 3D · Chaque étoile est une fiche réelle.';canvas.className='galaxy-canvas'+(camera.flat?' neural-map':'');}
  function upload(){renderer?.setScene(buildGeometry(scene,positions,COLORS,selected?.id,added));}
  function motion(){return !paused&&!doc.hidden&&renderer&&!camera.flat;}
  function travel(n){const p=layout().get(n.id);if(!p)return;coast=null;if(paused){camera.target={...p};camera.zoom=3.1;}else flight={from:{...camera.target},to:p,z:camera.zoom,start:null};drawSoon();}
@@ -79,7 +79,7 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
  if(!ctx){camera.flat=false;camera.zoom=1.55;flat.disabled=true;}
  if(ctx||renderer){stage.append(canvas,gpu);root.append(stage);sync();}else{root.append(el('p','Rendu graphique indisponible : utilise la liste des fiches.'));plus.disabled=minus.disabled=flat.disabled=reset.disabled=immersiveButton.disabled=pause.disabled=quality.disabled=true;}
  for(const [type,label] of Object.entries(LABELS)){const l=el('span',label,'galaxy-type');l.style.color=COLORS[type];legend.append(l);}
- root.append(legend,detail,list);
+ root.append(legend,el('p','Traits pleins : relations confirmées. Pointillés : suggestions (si affichées).','galaxy-mode'),detail,list);
  function zoom(f){flight=null;coast=null;camera.zoom=Math.max(.5,Math.min(camera.flat?12:5,camera.zoom*f));drawSoon();}
  function choose(n){selected=n;upload();detail.replaceChildren();if(!n){detail.append(el('p','Sélectionne un neurone ou une fiche.'));drawSoon();return;}
   detail.append(el('strong',n.title),el('p',(LABELS[n.type]||n.type)+' · Importance '+n.importance+'/5'+(creationDay(n.created_at)?' · Créée le '+creationDay(n.created_at):'')),btn('Ouvrir la fiche',()=>{if(immersive)immersion();open(n.id)}),btn('Centrer sur la fiche',()=>travel(n)));
@@ -105,9 +105,9 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
   hit=points;
   if(renderer&&!camera.flat){const center=projectPoint(zero,camera,width,height);renderer.draw({camera,width:gpu.width,height:gpu.height,dpr:ratio,time:sceneClock/1000,origin:{x:2*center.x/width-1,y:1-2*center.y/height}});tick();return;}
   if(!ctx)return;
-  for(const kind of ['confirmed','suggested']){ctx.beginPath();ctx.strokeStyle=kind==='confirmed'?(camera.flat?'rgba(177,185,211,.25)':'rgba(255,173,104,.30)'):'rgba(144,177,223,.56)';ctx.lineWidth=kind==='confirmed'?.8:1;ctx.setLineDash(kind==='confirmed'?[]:[3,5]);for(const e of scene.edges){if(e.status!==kind)continue;const a=projected.get(e.source_id),b=projected.get(e.target_id);if(a&&b){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}}ctx.stroke();}
+  for(const kind of ['confirmed','suggested']){ctx.beginPath();ctx.strokeStyle=kind==='confirmed'?'rgba(188,174,238,.36)':'rgba(144,177,223,.56)';ctx.lineWidth=kind==='confirmed'?.8:1;ctx.setLineDash(kind==='confirmed'?[]:[3,5]);for(const e of scene.edges){if(e.status!==kind)continue;const a=projected.get(e.source_id),b=projected.get(e.target_id);if(a&&b){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}}ctx.stroke();}
   if(camera.flat&&selected){ctx.beginPath();ctx.setLineDash([]);ctx.strokeStyle='#e2d5a5';ctx.lineWidth=1.5;for(const e of scene.edges){if(e.status!=='confirmed'||(e.source_id!==selected.id&&e.target_id!==selected.id))continue;const a=projected.get(e.source_id),b=projected.get(e.target_id);if(a&&b){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}}ctx.stroke();}
-  ctx.setLineDash([]);points.sort((a,b)=>b.depth-a.depth);for(const p of points){const color=COLORS[p.n.type]||'#fff';if(camera.flat){ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}else ctx.drawImage(sprite(color),p.x-p.size,p.y-p.size,p.size*2,p.size*2);if(selected?.id===p.n.id){ctx.beginPath();ctx.arc(p.x,p.y,p.size+3,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#fff';ctx.font='12px system-ui';ctx.fillText(p.n.title.slice(0,42),Math.max(5,Math.min(width-130,p.x+8)),Math.max(18,p.y-12));}}
+  ctx.setLineDash([]);points.sort((a,b)=>b.depth-a.depth);for(const p of points){const color=COLORS[p.n.type]||'#fff';if(camera.flat&&scene.nodes.length>1200){ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}else {const radius=camera.flat?p.size*2.3:p.size;ctx.drawImage(sprite(color),p.x-radius,p.y-radius,radius*2,radius*2);}if(selected?.id===p.n.id){ctx.beginPath();ctx.arc(p.x,p.y,p.size+3,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#fff';ctx.font='12px system-ui';ctx.fillText(p.n.title.slice(0,42),Math.max(5,Math.min(width-130,p.x+8)),Math.max(18,p.y-12));}}
   if(camera.flat){
    const visible=new Set(scene.nodes.map(n=>n.id));
    ctx.font='11px system-ui';ctx.fillStyle='#d5d8e6';
