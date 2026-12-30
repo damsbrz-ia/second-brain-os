@@ -1,5 +1,4 @@
 import {COLORS,collectGalaxy,mountGalaxy} from './galaxy.mjs';
-import {drawMemoryPreview} from './memory-preview.mjs';
 import {collectBackup,encryptBackup,decryptBackup,verifyBackup,MAX_BACKUP} from './backup.mjs';
 import {parisLocal,parisCandidates,localToIso,monthGrid,monthBounds,coversDay,statuses,projectFolders,statusFolder,countRows,markdownBlocks,inlineTokens} from './ui-logic.mjs';
 const $=id=>document.getElementById(id);
@@ -16,7 +15,7 @@ const displayDate=iso=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeS
 function insights(counts,request,run){
  const grid=make('div',undefined,'insights');
  const history=make('section',undefined,'panel trend'),mix=make('section',undefined,'panel mix');
- grid.append(history,mix);$('dashboard').append(grid);
+ const recent=make('section',undefined,'panel studio-recent');recent.append(make('h2','Dernières fiches'));grid.append(history,recent,mix);$('dashboard').append(grid);
  const total=countRows(counts);
  mix.append(make('h2','Répartition des fiches'));
  if(!total)mix.append(make('p','Crée ta première fiche pour voir la répartition.'));
@@ -49,6 +48,7 @@ function insights(counts,request,run){
   }
   history.append(bars);
  }).catch(()=>{if(run===sequence)caption.textContent='Relevés indisponibles pour le moment.'});
+ return recent;
 }
 function nav(){const n=$('nav');n.replaceChildren();const added=new Set();function add(name,id,sub=false){const b=button(name,()=>go(id),'');b.className=(view===id?'active ':'')+(sub?'sub':'');if(view===id)b.setAttribute('aria-current','page');n.append(b);added.add(id);}
 n.append(make('p','Organisation','nav-section'));add('⌂  Accueil','home');add('◉  Pilotage','pilot');add('✓  Tâches','tasks');add('◉  Missions','missions');add('↪  Workflows','workflow-engine');add('◉  Agents','agents');n.append(make('p','Exploration','nav-section'));add('✦  Galaxie','galaxy');add('◎  Intelligence','intelligence');add('⌕  Recherche assistée','research');add('★  Favoris','favorites');add('◷  Calendrier','calendar');add('▣  Corbeille','trash');function descend(parent,depth=0){for(const f of folders.filter(f=>f.parent_id===parent&&!added.has(f.id))){add((depth?'↳  ':'▰  ')+f.name,f.id,depth>0);descend(f.id,depth+1)}}n.append(make('p','Bibliothèque','nav-section'));const order=['projects','knowledge','skills','appointments','documents','goals','decisions','reports','history','relations','settings'];for(const k of order){const f=folders.find(f=>f.id===k);if(f){add('▰  '+f.name,k);descend(k,1)}}descend(null);const mobile=$('mobile-nav');mobile.replaceChildren();for(const [symbol,label,id] of [['⌂','Accueil','home'],['◈','Projets','projects'],['✦','Galaxie','galaxy'],['◷','Agenda','calendar']]){const b=button('',()=>go(id),view===id||view.startsWith(id+'-')||(id==='projects'&&view.startsWith('project:'))?'active':'');b.append(make('span',symbol),make('small',label));mobile.append(b)} }
@@ -347,14 +347,15 @@ async function renderIntelligence(request,run){
  for(const r of data.rows.slice(0,7)){d.append(make('h3',r.day),make('p',r.projects_open+' projets ouverts · '+r.tasks_open+' tâches ouvertes · '+r.tasks_done+' terminées · '+r.goals_open+' objectifs ouverts · '+r.overdue+' échéances dépassées · '+r.reports_total+' rapports enregistrés'));}
 }
 async function load(append=false){
- galaxyCleanup?.();galaxyCleanup=null;viewRequest?.abort();viewRequest=new AbortController();
+ if(!append){galaxyCleanup?.();galaxyCleanup=null;}viewRequest?.abort();viewRequest=new AbortController();
  const signal=viewRequest.signal,request=path=>api(path,'GET',undefined,signal);
  const run=++sequence,browse=view,term=searching,projectId=browse.startsWith('project:')?browse.slice(8):null;busy=true;
+ let homeRecent=null;
  try{
  status('Chargement…');if(!append){$('workspace').classList.toggle('command-home',browse==='home'&&!term);$('workspace').classList.toggle('command-galaxy',browse==='galaxy'&&!term);$('dashboard').classList.toggle('home-dashboard',browse==='home'&&!term);$('dashboard').replaceChildren();$('items').replaceChildren();setTools();page=0;items=[];}
  $('more').hidden=true;const f=folders.find(f=>f.id===browse);
- const name=term?'Recherche':({home:'Accueil',tasks:'Tâches',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille',missions:'Missions',galaxy:'Galaxie',intelligence:'Intelligence',research:'Recherche assistée',pilot:'Centre de pilotage','workflow-engine':'Workflows',agents:'Agents'}[browse]||f?.name||'Projet');
- setPage(name, f?.parent_id?folders.find(x=>x.id===f.parent_id)?.name||'BIBLIOTHÈQUE':'ESPACE PERSONNEL');
+ const name=term?'Recherche':({home:'Observatoire',tasks:'Tâches',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille',missions:'Missions',galaxy:'Galaxie',intelligence:'Intelligence',research:'Recherche assistée',pilot:'Centre de pilotage','workflow-engine':'Workflows',agents:'Agents'}[browse]||f?.name||'Projet');
+ setPage(name, browse==='home'&&!term?'MÉMOIRE PERSONNELLE':f?.parent_id?folders.find(x=>x.id===f.parent_id)?.name||'BIBLIOTHÈQUE':'ESPACE PERSONNEL');
  $('node-new').hidden=!writable()||['history','relations','settings','trash','missions','galaxy','intelligence','research','pilot','workflow-engine','agents'].includes(browse)&&!term;
  
  if(browse==='galaxy'&&!term){
@@ -363,7 +364,7 @@ async function load(append=false){
   const data=await collectGalaxy(request);requestCurrent(run);
   root.replaceChildren(make('p','Glisse pour tourner, pince pour zoomer, touche une étoile pour explorer.'),button('Actualiser',()=>load()));
   const newIds=galaxyKnown&&!data.partial?data.nodes.filter(n=>!galaxyKnown.has(n.id)).map(n=>n.id):[];galaxyKnown=data.partial?null:new Set(data.nodes.map(n=>n.id));
-  galaxyCleanup=mountGalaxy(root,data,async id=>{try{if(!confirmDiscard())return;const node=await api('nodes/'+id);requestCurrent(run);await openEditor(node)}catch(e){if(run===sequence)status(e.message);}},{newIds,initialView:galaxyStart});const evolution=await request('memory-evolution');requestCurrent(run);renderEvolution(panel('Historique de la galaxie','Mesures quotidiennes de la mémoire.'),evolution);return status('');
+  galaxyCleanup=mountGalaxy(root,data,async id=>{try{if(!confirmDiscard())return;const node=await api('nodes/'+id);requestCurrent(run);await openEditor(node)}catch(e){if(run===sequence)status(e.message);}},{newIds,initialView:galaxyStart,studio:true});const evolution=await request('memory-evolution');requestCurrent(run);renderEvolution(panel('Historique de la galaxie','Mesures quotidiennes de la mémoire.'),evolution);return status('');
  }
  if(browse==='agents'&&!term){await renderAgents(request,run);return status('');}
  if(browse==='workflow-engine'&&!term){await renderWorkflowEngine(request,run);return status('');}
@@ -384,27 +385,27 @@ async function load(append=false){
  if(browse==='relations'&&!term){const data=await request('graph?limit=100&offset='+page);requestCurrent(run);if(!append)panel('Relations enregistrées','Les suggestions ne sont pas des faits. Ouvre un élément pour confirmer ou retirer un lien.');for(const r of data.relations){const row=make('div',undefined,'panel relation-row');row.append(make('strong',r.type+' · '+r.status),make('p',r.justification+' · '+Math.round(r.confidence*100)+' %'),relatedButton(r.source_id,'Ouvrir la source'),relatedButton(r.target_id,'Ouvrir la destination'));$('items').append(row)}page+=data.relations.length;$('more').hidden=data.relations.length<100;return status(page+' relations affichées');}
  if(browse==='home'&&!term&&!append){
   const data=await request('overview');requestCurrent(run);
-  const hero=make('section',undefined,'memory-command'),summary=make('div',undefined,'memory-summary');
   const total=countRows(data.counts);
-  summary.append(make('h2','Galaxie de la mémoire'),make('strong',total.toLocaleString('fr-FR'),'memory-total'),make('p',total===1?'fiche enregistrée':'fiches enregistrées'));
-  const graphic=make('div',undefined,'memory-graphic'),preview=make('canvas',undefined,'memory-preview'),notice=make('p','Chargement de la carte réelle…','memory-caption');
-  preview.setAttribute('aria-hidden','true');preview.hidden=true;notice.setAttribute('role','status');
-  graphic.append(preview,notice);
-  const links=make('div',undefined,'memory-actions');
-  links.append(button('Carte neuronale',()=>go('galaxy'),'primary'),button('Vue 3D',()=>go('galaxy',{galaxyMode:'3d'})));
-  hero.append(summary,graphic,links);$('dashboard').append(hero);
-  // Only the visible overview needs this bounded graph; never delay the other dashboard panels.
-  collectGalaxy(request,{maxNodes:180,maxEdges:300}).then(graph=>{
-   if(run!==sequence)return;
-   const confirmed=graph.edges.filter(e=>e.status==='confirmed').length;
-   preview.hidden=!graph.nodes.length||!drawMemoryPreview(preview,graph);
-   notice.textContent=graph.nodes.length?graph.nodes.length+' fiches · '+confirmed+' liens confirmés'+(graph.partial||graph.nodes.length<total?' · aperçu partiel':'')+(preview.hidden?' · rendu indisponible':''):'Aucune fiche à visualiser.';
-  }).catch(()=>{if(run===sequence)notice.textContent='Carte indisponible. Ouvre la galaxie pour réessayer.';});
   const metrics=make('div',undefined,'stats command-metrics');
-  for(const [label,val,id,symbol] of [['Projets',countRows(data.counts,'project'),'projects','◈'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks','✓'],['Connaissances',countRows(data.counts,'knowledge'),'knowledge','✳'],['Documents',countRows(data.counts,'document'),'documents','▧']]){
-   const card=button('',()=>go(id),'metric');card.append(make('span',symbol,'metric-symbol'),make('b',val.toLocaleString('fr-FR')),make('small',label));metrics.append(card);
+  const relationValue=make('b','—');
+  const rows=[['Fiches',total,null],['Projets',countRows(data.counts,'project'),'projects'],['Relations confirmées',null,'relations'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks']];
+  for(const [label,val,id] of rows){
+   const card=id?button('',()=>go(id),'metric'):make('div',undefined,'metric');
+   card.append(make('small',label),val===null?relationValue:make('b',val.toLocaleString('fr-FR')), ...(val===null?[make('span','Liens chargés','metric-note')]:[]));metrics.append(card);
   }$('dashboard').append(metrics);
-  insights(data.counts,request,run);
+  const hero=make('section',undefined,'galaxy-panel observatory-scene');
+  const scene=make('div',undefined,'studio-galaxy');
+  scene.append(make('p','Chargement de la galaxie réelle…'));
+  hero.append(scene,button('Ouvrir la galaxie complète',()=>go('galaxy',{galaxyMode:'3d'})));
+  $('dashboard').append(hero);
+  homeRecent=insights(data.counts,request,run);
+  try{
+   const graph=await collectGalaxy(request,{maxNodes:300,maxEdges:600});requestCurrent(run);
+   const confirmed=graph.edges.filter(e=>e.status==='confirmed').length;
+   relationValue.textContent=(graph.partial||graph.nodes.length<total?'≥':'')+confirmed.toLocaleString('fr-FR');
+   scene.replaceChildren();
+   galaxyCleanup=mountGalaxy(scene,graph,async id=>{if(view!=='home'||searching)return;const clicked=sequence;try{if(!confirmDiscard())return;const node=await api('nodes/'+id);requestCurrent(clicked);await openEditor(node)}catch(e){if(clicked===sequence)status(e.message)}},{initialView:'3d',studio:true,compact:true});
+  }catch(e){requestCurrent(run);scene.replaceChildren(make('p','Galaxie indisponible. Ouvre la galaxie complète pour réessayer.'));}
   const actions=make('div',undefined,'quick-actions');actions.append(quick('◉  Pilotage','pilot'),quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'),quick('↪  Workflows','workflow-engine'),quick('◉  Agents','agents'),quick('◎  Intelligence','intelligence'),quick('⌕  Recherche assistée','research'));$('dashboard').append(actions);
   const projects=section('Projets récents');projects.className='panel command-projects';const tiles=make('div',undefined,'project-grid');for(const p of data.projects)tiles.append(projectCard(p));if(!data.projects.length)tiles.append(make('p','Aucun projet enregistré.'));projects.append(tiles);
   const agenda=section('Prochains rendez-vous');agenda.className='panel command-agenda';for(const a of data.upcoming)agenda.append(itemCard(a));if(!data.upcoming.length)agenda.append(make('p','Aucun rendez-vous à venir.'));
@@ -429,6 +430,7 @@ async function load(append=false){
  else if(browse==='calendar'){q.set('type','appointment');for(const [k,v] of Object.entries(monthBounds(calendarDate.getUTCFullYear(),calendarDate.getUTCMonth())))q.set(k,v);}
  else if(browse==='trash')q.set('trash','1');else if(f)q.set('folder_tree',f.id);
  const data=await request('nodes?'+q);requestCurrent(run);items=append?[...items,...data]:data;page+=data.length;
+ if(homeRecent){for(const node of data.slice(0,4))homeRecent.append(itemCard(node));if(!data.length)homeRecent.append(make('p','Aucune fiche enregistrée.'));}
  if(browse==='calendar'&&!term)calendarRender();else renderItems();
  $('more').hidden=data.length<size;status(items.length+' élément'+(items.length>1?'s':'')+' chargé'+(items.length>1?'s':'')+(data.length===size?' · page suivante disponible':''));
  }catch(e){if(run===sequence&&e.message!=='STALE_VIEW'&&e.name!=='AbortError')status(e.message)}finally{if(run===sequence){busy=false;viewRequest=null;}}
