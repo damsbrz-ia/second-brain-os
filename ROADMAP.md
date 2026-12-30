@@ -16,3 +16,5 @@ Aucun pourcentage arbitraire : progression fonctionnelle par tâches réelles de
 - V0.21 : recherche croisée et comparaison d'extraits sourcés, contexte MCP borné ; validation locale réalisée, déploiement et test iPhone en attente. Pas de génération IA serveur ni moteur vectoriel.
 
 - V0.22 : briefing, pilotage des échéances, couverture des liens de mémoire, suggestions de missions préremplies ; pas d'exécution autonome ni de nouvelle notification. Déploiement et test iPhone en attente.
+
+- V0.23 : moteur de workflows, validations et reprises durables, planification opt-in, MCP. Tests locaux réussis ; déploiement et iPhone à vérifier. Les étapes externes restent manuelles ; pas d'agent IA distant.

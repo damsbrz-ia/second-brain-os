@@ -228,3 +228,9 @@ réelle à vérifier après fusion. Pas de dépense.
 - GET /api/pilot et MCP pilot_briefing lecture seule, coffre privé, contexte borné. Aucun ancien projet importé, aucune dépense, migration, dépendance, nouvelle ressource ou modification 3D.
 - Tests locaux npm test : 77/77 réussis, avec extension du harnais DOM. Production et Safari iPhone restent à vérifier après fusion.
 - Wrangler dry-run et suite OAuth/D1 Miniflare complets réussis ; voir TEST_REPORT.md. Aucun déploiement de cette version effectué.
+
+## 29 décembre 2026 — V0.23 : workflows structurés
+- Base V0.22 main fusionnée (fefbfbddce4da8f5cf3d7f537da0532fb37035ab).
+- Moteur séquentiel persistant, modèles et instantanés, conditions, étapes de lecture internes, étapes manuelles, validation propriétaire, erreurs/reprise, historique, déclencheur quotidien opt-in borné. Écran Workflows et sept outils MCP.
+- Aucune migration, nouvelle dépendance, ressource Cloudflare, dépense, import de projets ou modification 3D. Aucune action externe automatique.
+- Tests locaux : 79/79 réussis, parcours DOM inclus. Dry-run Wrangler et test intégral OAuth/D1 Miniflare réussis. Fusion, déploiement, plugin et Safari iPhone restent à valider.

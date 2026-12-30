@@ -65,3 +65,6 @@ Actualiser les outils après le déploiement. `research_context` et `compare_res
 
 ### V0.22
 Actualiser le plugin après fusion/déploiement : `pilot_briefing` (lecture du coffre uniquement) restitue des agrégats réels et une sélection bornée d'échéances, de projets, d'objectifs, d'événements et de recommandations non exécutées. Voir [PILOT_V022.md](PILOT_V022.md).
+
+### V0.23
+Actualiser le plugin après fusion/déploiement. Quatre nouveaux outils lecture (workflow_engine_board, workflow_engine_template, workflow_engine_run, workflow_engine_history) et trois écriture (workflow_engine_create, workflow_engine_start, workflow_engine_transition). L'approbation propriétaire et le déclencheur quotidien restent exclusivement REST/site ; les invités n'ont pas ces outils. Paramètres et limites : [WORKFLOWS_V023.md](WORKFLOWS_V023.md).
