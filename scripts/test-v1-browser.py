@@ -1,6 +1,7 @@
 """Run against public/ served on localhost:8558. Isolated UI fixtures only."""
 from playwright.sync_api import sync_playwright
 from datetime import date
+from urllib.parse import parse_qs, urlsplit
 errors = []
 def respond(route):
     path = route.request.url.split('/api/')[1].split('?')[0]
@@ -13,6 +14,12 @@ def respond(route):
         'memory-evolution':dict(rows=[dict(day=date(2026,12,i+1).isoformat(),node_count=n,partial=i==6)
             for i,n in reversed(list(enumerate([0,8,7,9,14,18,21])))] if populated else [])
     }
+    if path == 'galaxy':
+        kind = parse_qs(urlsplit(route.request.url).query)['kind'][0]
+        nodes = [dict(id=str(n),title='Fixture '+str(n),type='project' if n==0 else 'knowledge',importance=3,project_id='0' if n else None) for n in range(21)] if populated else []
+        edges = [dict(id=str(n),source_id='0',target_id=str(n),status='confirmed',type='fixture') for n in range(1,len(nodes))]
+        route.fulfill(json=dict(kind=kind,revision='r-fixture',rows=nodes if kind=='nodes' else edges,next=None))
+        return
     assert path in fixtures,path
     route.fulfill(json=fixtures[path])
 with sync_playwright() as pw:
@@ -26,6 +33,10 @@ with sync_playwright() as pw:
         page.fill('#token','local-fixture')
         page.click('#login-submit')
         page.wait_for_selector('.ring' if populated else '.mix p')
+        assert page.locator('#dashboard > section').first.get_attribute('class')=='memory-command'
+        assert page.inner_text('.memory-total')==('21' if populated else '0')
+        page.wait_for_function("document.querySelector('.memory-caption').textContent.includes('liens confirmés') || document.querySelector('.memory-caption').textContent.includes('Aucune fiche')")
+        assert page.locator('.memory-preview').is_visible()==populated
         if populated:
             assert page.inner_text('.ring b')=='21'
             assert page.inner_text('.columns li:last-child b')=='≥21'
