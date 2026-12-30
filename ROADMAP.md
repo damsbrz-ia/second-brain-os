@@ -20,3 +20,6 @@ Aucun pourcentage arbitraire : progression fonctionnelle par tâches réelles de
 - V0.23 : moteur de workflows, validations et reprises durables, planification opt-in, MCP. Tests locaux réussis ; déploiement et iPhone à vérifier. Les étapes externes restent manuelles ; pas d'agent IA distant.
 
 - V0.24 : profils d'agents, coordination de missions, dépendances, lien workflow, budget déclaré, soumission/validation et historique. Orchestration déclarative (pas d'agent IA distant). Fusion/déploiement et test iPhone en attente.
+
+## V1.0 visuelle
+Passage direct depuis la V0.24 à la demande du propriétaire. La numérotation désigne la refonte du tableau de bord. Les travaux encore ouverts, dont la recette Safari et les vérifications en production, restent à suivre séparément.

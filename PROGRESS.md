@@ -240,3 +240,8 @@ réelle à vérifier après fusion. Pas de dépense.
 - Registre de profils et skills, recommandations déterministes par catégorie, attribution idempotente et dépendances, lien workflow de la mission, budget estimé déclaré, soumission de rapport révisée, validation propriétaire et historique. Écran Agents, huit outils MCP privés.
 - Pas de migration, dépendance, ressource Cloudflare, dépense, import de projets ou modification 3D. Pas d'exécution de modèle à distance.
 - Tests locaux : 81/81 réussis (Worker, SQLite et parcours DOM). Voir TEST_REPORT.md. Production et Safari iPhone restent à valider après fusion.
+
+## 30 décembre 2026 · V1.0 visuelle
+- Refonte des surfaces, navigation groupée, icône PWA, connexion et Collaboration. Raccourci Galaxie avec illustration calculée localement.
+- Accueil avec quatre compteurs, anneau par type et sept mesures disponibles. Les erreurs de relevé sont isolées. Titre de la vue Tâches corrigé.
+- 81 tests locaux réussis et scénario OAuth local réussi. Contrôle visuel, fusion et déploiement à confirmer. Aucune nouvelle dépendance ni migration.

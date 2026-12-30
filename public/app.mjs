@@ -12,8 +12,68 @@ function status(t=''){$('status').textContent=t}
 async function api(path,method='GET',data,signal){const r=await fetch('/api/'+path,{method,signal,headers:{Authorization:'Bearer '+key,...(data!==undefined?{'Content-Type':'application/json'}:{})},...(data!==undefined?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'Erreur '+r.status);return j}
 function appendOptions(select,entries){select.replaceChildren();for(const [v,label] of entries){const o=make('option',label);o.value=v;select.append(o)}}
 const displayDate=iso=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(iso));
-function nav(){const n=$('nav');n.replaceChildren();const added=new Set();function add(name,id,sub=false){const b=button(name,()=>go(id),'');b.className=(view===id?'active ':'')+(sub?'sub':'');n.append(b);added.add(id);}
-add('⌂  Accueil','home');add('◉  Pilotage','pilot');add('✓  Tâches','tasks');add('◉  Missions','missions');add('↪  Workflows','workflow-engine');add('◉  Agents','agents');add('✦  Galaxie','galaxy');add('◎  Intelligence','intelligence');add('⌕  Recherche assistée','research');add('★  Favoris','favorites');add('◷  Calendrier','calendar');add('▣  Corbeille','trash');function descend(parent,depth=0){for(const f of folders.filter(f=>f.parent_id===parent&&!added.has(f.id))){add((depth?'↳  ':'▰  ')+f.name,f.id,depth>0);descend(f.id,depth+1)}}const order=['projects','knowledge','skills','appointments','documents','goals','decisions','reports','history','relations','settings'];for(const k of order){const f=folders.find(f=>f.id===k);if(f){add('▰  '+f.name,k);descend(k,1)}}descend(null);const mobile=$('mobile-nav');mobile.replaceChildren();for(const [symbol,label,id] of [['⌂','Accueil','home'],['◈','Projets','projects'],['✦','Galaxie','galaxy'],['◷','Agenda','calendar']]){const b=button('',()=>go(id),view===id||view.startsWith(id+'-')||(id==='projects'&&view.startsWith('project:'))?'active':'');b.append(make('span',symbol),make('small',label));mobile.append(b)} }
+// Decorative sphere only. The actual graph is loaded on demand in mountGalaxy.
+function constellation(entry){
+ const canvas=make('canvas',undefined,'constellation');
+ const ctx=canvas.getContext?.('2d');if(!ctx)return;
+ canvas.width=800;canvas.height=400;canvas.setAttribute('aria-hidden','true');
+ const points=[];
+ for(let i=0;i<850;i++){
+  const z=1-2*(i+.5)/850,r=Math.sqrt(1-z*z),a=i*2.399963;
+  const x=400+194*r*Math.cos(a),y=200+194*r*Math.sin(a);
+  const color='hsl('+(185+x*.16)+' 98% 75%)';
+  ctx.strokeStyle=ctx.fillStyle=color;
+  ctx.globalAlpha=.17;
+  for(const j of [21,34,55]){
+   const p=points[i-j];if(!p||Math.hypot(x-p.x,y-p.y)>42)continue;
+   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(x,y);ctx.stroke();
+  }
+  ctx.globalAlpha=.55+.4*z;
+  ctx.beginPath();ctx.arc(x,y,i%17===0?4:1.9,0,Math.PI*2);ctx.fill();
+  points.push({x,y});
+ }
+ entry.append(canvas);
+}
+function insights(counts,request,run){
+ const grid=make('div',undefined,'insights');
+ const history=make('section',undefined,'panel trend'),mix=make('section',undefined,'panel mix');
+ grid.append(history,mix);$('dashboard').append(grid);
+ const total=countRows(counts);
+ mix.append(make('h2','Répartition des fiches'));
+ if(!total)mix.append(make('p','Crée ta première fiche pour voir la répartition.'));
+ else{
+  const colors=['#46dbed','#ad82ff','#fa81be','#528fff','#51e4b7','#ffc879','#cd9fff','#f99577','#a4dbff','#e1ef86'];
+  const ring=make('div',undefined,'ring'),legend=make('ul',undefined,'legend'),stops=[];
+  const center=make('span');center.append(make('b',total.toLocaleString('fr-FR')),make('small',total===1?'fiche':'fiches'));ring.append(center);
+  let offset=0;
+  Object.entries(types).map(([id,label])=>[label,countRows(counts,id)]).filter(([,n])=>n)
+   .sort((a,b)=>b[1]-a[1]).forEach(([label,n],i)=>{
+    stops.push(colors[i]+' '+offset/total*100+'% '+(offset+n)/total*100+'%');offset+=n;
+    const row=make('li'),dot=make('i');dot.style.background=colors[i];
+    row.append(dot,make('span',label),make('b',n.toLocaleString('fr-FR')));legend.append(row);
+   });
+  ring.style.background='conic-gradient('+stops.join(',')+')';
+  const body=make('div',undefined,'mix-body');body.append(ring,legend);mix.append(body);
+ }
+ history.append(make('h2','Évolution de la mémoire'));
+ const caption=make('p','Lecture des mesures…');history.append(caption);
+ // Independent of the list and counters. A late response cannot update another view.
+ request('memory-evolution').then(({rows})=>{
+  if(run!==sequence)return;
+  const samples=rows.slice(0,7).reverse();
+  if(!samples.length){caption.textContent='En attente du premier relevé quotidien.';return}
+  caption.textContent='Fiches au moment du relevé · Paris'+(samples.some(s=>s.partial)?' · ≥ indique un minimum':'');
+  const max=Math.max(1,...samples.map(s=>s.node_count)),bars=make('ol',undefined,'columns');
+  for(const s of samples){
+   const bar=make('li'),fill=make('div'),day=make('time',s.day.slice(5).split('-').reverse().join('/'));
+   day.dateTime=s.day;bar.style.setProperty('--level',s.node_count/max*100+'%');
+   bar.append(day,make('b',(s.partial?'≥':'')+s.node_count),fill);bars.append(bar);
+  }
+  history.append(bars);
+ }).catch(()=>{if(run===sequence)caption.textContent='Relevés indisponibles pour le moment.'});
+}
+function nav(){const n=$('nav');n.replaceChildren();const added=new Set();function add(name,id,sub=false){const b=button(name,()=>go(id),'');b.className=(view===id?'active ':'')+(sub?'sub':'');if(view===id)b.setAttribute('aria-current','page');n.append(b);added.add(id);}
+n.append(make('p','Organisation','nav-section'));add('⌂  Accueil','home');add('◉  Pilotage','pilot');add('✓  Tâches','tasks');add('◉  Missions','missions');add('↪  Workflows','workflow-engine');add('◉  Agents','agents');n.append(make('p','Exploration','nav-section'));add('✦  Galaxie','galaxy');add('◎  Intelligence','intelligence');add('⌕  Recherche assistée','research');add('★  Favoris','favorites');add('◷  Calendrier','calendar');add('▣  Corbeille','trash');function descend(parent,depth=0){for(const f of folders.filter(f=>f.parent_id===parent&&!added.has(f.id))){add((depth?'↳  ':'▰  ')+f.name,f.id,depth>0);descend(f.id,depth+1)}}n.append(make('p','Bibliothèque','nav-section'));const order=['projects','knowledge','skills','appointments','documents','goals','decisions','reports','history','relations','settings'];for(const k of order){const f=folders.find(f=>f.id===k);if(f){add('▰  '+f.name,k);descend(k,1)}}descend(null);const mobile=$('mobile-nav');mobile.replaceChildren();for(const [symbol,label,id] of [['⌂','Accueil','home'],['◈','Projets','projects'],['✦','Galaxie','galaxy'],['◷','Agenda','calendar']]){const b=button('',()=>go(id),view===id||view.startsWith(id+'-')||(id==='projects'&&view.startsWith('project:'))?'active':'');b.append(make('span',symbol),make('small',label));mobile.append(b)} }
 async function refreshFolders(){folders=await api('folders');nav();}
 function writable(){return scope==='write'}
 function sizeSidebar(){const edge=$('app-header').getBoundingClientRect?.().bottom;if(Number.isFinite(edge)&&edge>0)$('sidebar').style.setProperty('--sidebar-top',Math.ceil(edge)+'px');}
@@ -312,9 +372,9 @@ async function load(append=false){
  const signal=viewRequest.signal,request=path=>api(path,'GET',undefined,signal);
  const run=++sequence,browse=view,term=searching,projectId=browse.startsWith('project:')?browse.slice(8):null;busy=true;
  try{
- status('Chargement…');if(!append){$('dashboard').replaceChildren();$('items').replaceChildren();setTools();page=0;items=[];}
+ status('Chargement…');if(!append){$('dashboard').classList.toggle('home-dashboard',browse==='home'&&!term);$('dashboard').replaceChildren();$('items').replaceChildren();setTools();page=0;items=[];}
  $('more').hidden=true;const f=folders.find(f=>f.id===browse);
- const name=term?'Recherche':({home:'Accueil',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille',missions:'Missions',galaxy:'Galaxie',intelligence:'Intelligence',research:'Recherche assistée',pilot:'Centre de pilotage','workflow-engine':'Workflows',agents:'Agents'}[browse]||f?.name||'Projet');
+ const name=term?'Recherche':({home:'Accueil',tasks:'Tâches',favorites:'Favoris',calendar:'Calendrier',trash:'Corbeille',missions:'Missions',galaxy:'Galaxie',intelligence:'Intelligence',research:'Recherche assistée',pilot:'Centre de pilotage','workflow-engine':'Workflows',agents:'Agents'}[browse]||f?.name||'Projet');
  setPage(name, f?.parent_id?folders.find(x=>x.id===f.parent_id)?.name||'BIBLIOTHÈQUE':'ESPACE PERSONNEL');
  $('node-new').hidden=!writable()||['history','relations','settings','trash','missions','galaxy','intelligence','research','pilot','workflow-engine','agents'].includes(browse)&&!term;
  
@@ -345,8 +405,9 @@ async function load(append=false){
  if(browse==='relations'&&!term){const data=await request('graph?limit=100&offset='+page);requestCurrent(run);if(!append)panel('Relations enregistrées','Les suggestions ne sont pas des faits. Ouvre un élément pour confirmer ou retirer un lien.');for(const r of data.relations){const row=make('div',undefined,'panel relation-row');row.append(make('strong',r.type+' · '+r.status),make('p',r.justification+' · '+Math.round(r.confidence*100)+' %'),relatedButton(r.source_id,'Ouvrir la source'),relatedButton(r.target_id,'Ouvrir la destination'));$('items').append(row)}page+=data.relations.length;$('more').hidden=data.relations.length<100;return status(page+' relations affichées');}
  if(browse==='home'&&!term&&!append){
   const data=await request('overview');requestCurrent(run);
-  const galaxyEntry=button('',()=>go('galaxy'),'galaxy-entry');galaxyEntry.append(make('span','✦','galaxy-entry-mark'));const galaxyCopy=make('span',undefined,'galaxy-entry-copy');galaxyCopy.append(make('strong','Galaxie de la mémoire'),make('small',countRows(data.counts,'project')+' projets · '+countRows(data.counts,'knowledge')+' connaissances'));galaxyEntry.append(galaxyCopy,make('span','↗','galaxy-entry-arrow'));$('dashboard').append(galaxyEntry);
-  const metrics=make('div',undefined,'stats');for(const [label,val,id] of [['Projets',countRows(data.counts,'project'),'projects'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks'],['Connaissances',countRows(data.counts,'knowledge'),'knowledge']]){const card=button('',()=>go(id),'metric');card.append(make('small',label),make('b',String(val)));metrics.append(card)}$('dashboard').append(metrics);
+  const galaxyEntry=button('',()=>go('galaxy'),'galaxy-entry');galaxyEntry.append(make('span','✦','galaxy-entry-mark'));const galaxyCopy=make('span',undefined,'galaxy-entry-copy');galaxyCopy.append(make('strong','Galaxie de la mémoire'),make('small',countRows(data.counts,'project')+' projets · '+countRows(data.counts,'knowledge')+' connaissances'));galaxyEntry.append(galaxyCopy,make('span','↗','galaxy-entry-arrow'));
+  const metrics=make('div',undefined,'stats');for(const [label,val,id] of [['Projets',countRows(data.counts,'project'),'projects'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks'],['Connaissances',countRows(data.counts,'knowledge'),'knowledge'],['Documents',countRows(data.counts,'document'),'documents']]){const card=button('',()=>go(id),'metric');card.append(make('small',label),make('b',String(val)));metrics.append(card)}$('dashboard').append(metrics);
+  insights(data.counts,request,run);constellation(galaxyEntry);$('dashboard').append(galaxyEntry);
   const actions=make('div',undefined,'quick-actions');actions.append(quick('◉  Pilotage','pilot'),quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'),quick('↪  Workflows','workflow-engine'),quick('◉  Agents','agents'),quick('◎  Intelligence','intelligence'),quick('⌕  Recherche assistée','research'));$('dashboard').append(actions);
   if(isOwner){await renderUsage(request,run);requestCurrent(run);}
   const projects=section('Projets récents');const tiles=make('div',undefined,'project-grid');for(const p of data.projects)tiles.append(projectCard(p));if(!data.projects.length)tiles.append(make('p','Aucun projet enregistré.'));projects.append(tiles);

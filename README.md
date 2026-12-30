@@ -1,6 +1,6 @@
-# Second Brain OS · V0.24
+# Second Brain OS · V1.0
 
-Nouvelle application personnelle indépendante, sans données de démonstration ni ancien projet. Interface noire et orange, mobile-first, dossiers et sous-dossiers, édition Markdown (source), API REST et serveur MCP OAuth 2.1 avec bibliothèque officielle Cloudflare.
+Nouvelle application personnelle indépendante, sans données de démonstration ni ancien projet. Interface bleu nuit, violette et cyan, mobile-first, dossiers et sous-dossiers, édition Markdown (source), API REST et serveur MCP OAuth 2.1 avec bibliothèque officielle Cloudflare.
 
 ## Démarrer depuis un iPhone
 Lire SETUP_IPHONE.md en premier. Le code est conçu pour GitHub privé + Cloudflare Workers Static Assets + D1 (offre gratuite). Le dépôt et le Worker D1 dédiés sont créés. Le déploiement V0.2 ajoute le namespace KV dédié aux jetons OAuth. Ne jamais associer le Worker à un ancien dépôt ou à une ancienne base.
@@ -63,3 +63,8 @@ Modèles et exécutions durables, conditions, résultats manuels, validation pro
 
 ### V0.24 — Orchestrateur d'agents
 Profils réutilisables, attribution explicite par catégorie, dépendances, missions et workflows, budget estimé déclaré, rapport et validation propriétaire. Voir [AGENTS_V024.md](AGENTS_V024.md). Huit outils MCP privés ; aucune exécution IA distante automatique.
+
+### V1.0 — Tableau de bord
+Les compteurs et l’anneau utilisent les fiches hors corbeille de /api/overview. Les tâches ouvertes excluent les tâches terminées et archivées. Le graphique présente jusqu’à sept relevés disponibles de /api/memory-evolution, en heure de Paris. Les relevés partiels sont signalés par ≥. Un relevé peut différer du total actuel. La sphère sur le raccourci Galaxie est décorative. Ouvre la galaxie pour parcourir les relations réelles.
+
+Aucune migration supplémentaire. Pour vérifier sur iPhone après fusion, recharge Safari, ouvre Accueil, compare les compteurs aux dossiers et fais défiler le menu jusqu’en bas. Vérifie aussi la recherche, la création, le verrouillage et Collaboration.
