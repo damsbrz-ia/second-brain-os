@@ -21,7 +21,7 @@ test('Galaxie : harnais Canvas, dessin, boutons et ouverture de fiche',async()=>
  const gradient={addColorStop(){}};
  const ctx={setTransform(){},clearRect(){cleared++},createRadialGradient(){return gradient},fillRect(){},beginPath(){},setLineDash(){},moveTo(){},lineTo(){},stroke(){strokes++},drawImage(){draws++},fill(){draws++},arc(){},fillText(){}};
  const win={devicePixelRatio:2,requestAnimationFrame(fn){const id=++seq;frames.set(id,fn);return id},cancelAnimationFrame(id){frames.delete(id)},addEventListener(){},removeEventListener(){}};
- class E{constructor(tag){this.tagName=tag;this.children=[];this.style={};this.handlers={};this.value='';this.textContent='';this.ownerDocument=doc;}append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs}setAttribute(){}addEventListener(k,f){this.handlers[k]=f}getContext(){return ctx}getBoundingClientRect(){return {width:430,height:600,left:0,top:0}}}
+ class E{constructor(tag){this.tagName=tag;this.children=[];this.style={};this.handlers={};this.value='';this.textContent='';this.ownerDocument=doc;this.className='';this.attrs={};}append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs}setAttribute(k,v){this.attrs[k]=v;}addEventListener(k,f){this.handlers[k]=f}getContext(){return ctx}getBoundingClientRect(){return {width:430,height:600,left:0,top:0}}}
  const doc={defaultView:win,createElement:t=>new E(t)},root=new E('div');
  const nodes=[{id:'a',title:'Alpha',type:'project',importance:3},{id:'b',title:'Beta',type:'knowledge',importance:4}];
  const cleanup=mountGalaxy(root,{nodes,edges:[{id:'x',source_id:'a',target_id:'b',status:'confirmed',type:'test'}],partial:false},id=>opened=id);
@@ -33,6 +33,13 @@ test('Galaxie : harnais Canvas, dessin, boutons et ouverture de fiche',async()=>
  find(root,'Alpha · Projets').handlers.click();tick();find(root,'Ouvrir la fiche').handlers.click();assert.equal(opened,'a');
  cleanup();assert.equal(frames.size,0);
  const second=new E('div');const stop=mountGalaxy(second,{nodes,edges:[],partial:false},()=>{},{initialView:'3d'});assert.ok(find(second,'Carte neuronale'));tick();stop();assert.equal(frames.size,0);
+ const studio=new E('div');const stopStudio=mountGalaxy(studio,{nodes,edges:[{source_id:'a',target_id:'b',status:'confirmed',type:'fixture'}],partial:true},id=>opened=id,{initialView:'3d',studio:true,compact:true});
+ assert.equal(find(studio,'✳ Galaxy 3D').attrs['aria-pressed'],'true');assert.ok(find(studio,'Animer'));tick();
+ find(studio,'⌘ Neural').handlers.click();tick();assert.equal(find(studio,'⌘ Neural').attrs['aria-pressed'],'true');
+ find(studio,'✳ Galaxy 3D').handlers.click();tick();assert.equal(find(studio,'✳ Galaxy 3D').attrs['aria-pressed'],'true');
+ find(studio,'Immersion').handlers.click();assert.match(studio.className,/galaxy-immersive/);
+ find(studio,'Quitter l’immersion').handlers.click();assert.doesNotMatch(studio.className,/galaxy-immersive/);
+ find(studio,'Alpha · Projets').handlers.click();find(studio,'Ouvrir la fiche').handlers.click();assert.equal(opened,'a');stopStudio();assert.equal(frames.size,0);
 });
 test('V0.14 : ciblage caméra, géométrie réelle et plafond de pixels',async()=>{
  const {buildGeometry,renderSize}=await import('../public/galaxy-webgl.mjs');

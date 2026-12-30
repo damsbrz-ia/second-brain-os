@@ -33,10 +33,19 @@ with sync_playwright() as pw:
         page.fill('#token','local-fixture')
         page.click('#login-submit')
         page.wait_for_selector('.ring' if populated else '.mix p')
-        assert page.locator('#dashboard > section').first.get_attribute('class')=='memory-command'
-        assert page.inner_text('.memory-total')==('21' if populated else '0')
-        page.wait_for_function("document.querySelector('.memory-caption').textContent.includes('liens confirmés') || document.querySelector('.memory-caption').textContent.includes('Aucune fiche')")
-        assert page.locator('.memory-preview').is_visible()==populated
+        page.wait_for_selector('.studio-mode-strip')
+        assert page.inner_text('#page-title')=='Observatoire'
+        assert page.inner_text('.command-metrics .metric:first-child b')==('21' if populated else '0')
+        assert page.locator('.observatory-scene .galaxy-stage').bounding_box()['height']>=350
+        assert page.locator('.studio-mode-strip button').first.get_attribute('aria-pressed')=='true'
+        page.get_by_role('button',name='⌘ Neural',exact=True).click()
+        assert page.locator('.studio-mode-strip button').nth(1).get_attribute('aria-pressed')=='true'
+        page.get_by_role('button',name='✳ Galaxy 3D',exact=True).click()
+        assert page.locator('.studio-mode-strip button').first.get_attribute('aria-pressed')=='true'
+        page.get_by_role('button',name='Immersion',exact=True).click()
+        assert page.locator('.galaxy-immersive').is_visible()
+        page.get_by_role('button',name='Quitter l’immersion',exact=True).click()
+        assert page.locator('.galaxy-immersive').count()==0
         if populated:
             assert page.inner_text('.ring b')=='21'
             assert page.inner_text('.columns li:last-child b')=='≥21'
@@ -44,7 +53,7 @@ with sync_playwright() as pw:
             assert page.locator('.columns li:first-child div').bounding_box()['height']==0
         else:
             assert page.locator('.columns,.ring').count()==0
-        assert page.locator('.home-dashboard > .stats button').count()==4
+        assert page.locator('.home-dashboard > .stats button').count()==3
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path='/tmp/sb%d-%s.png'%(width,populated))
         if width<700:
@@ -52,7 +61,7 @@ with sync_playwright() as pw:
             page.locator('#nav button').last.scroll_into_view_if_needed()
             assert page.locator('#nav button').last.bounding_box()['y']<900
             page.click('#menu-btn')
-        page.locator('.home-dashboard > .stats button').nth(1).click()
+        page.locator('.home-dashboard > .stats button').nth(2).click()
         page.wait_for_selector('.home-dashboard',state='detached')
         assert page.inner_text('#page-title')=='Tâches'
         page.close()
