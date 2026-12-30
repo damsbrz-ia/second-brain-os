@@ -68,3 +68,6 @@ Actualiser le plugin après fusion/déploiement : `pilot_briefing` (lecture du c
 
 ### V0.23
 Actualiser le plugin après fusion/déploiement. Quatre nouveaux outils lecture (workflow_engine_board, workflow_engine_template, workflow_engine_run, workflow_engine_history) et trois écriture (workflow_engine_create, workflow_engine_start, workflow_engine_transition). L'approbation propriétaire et le déclencheur quotidien restent exclusivement REST/site ; les invités n'ont pas ces outils. Paramètres et limites : [WORKFLOWS_V023.md](WORKFLOWS_V023.md).
+
+### V0.24
+Actualiser les outils après déploiement. Lecture : agent_board, agent_profile, agent_recommend, agent_assignment, agent_history. Écriture : agent_create, agent_assign, agent_transition (start/submit/cancel uniquement). Validation, refus et changement de budget propriétaire via REST/site ; aucun accès invité. Voir [AGENTS_V024.md](AGENTS_V024.md). Les profils ne lancent aucun modèle indépendant.

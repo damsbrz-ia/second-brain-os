@@ -12,7 +12,7 @@ export function workflowEngine({getNode,createNode,updateNode,all,first,fail,val
  const template=async(e,key)=>{const n=await getNode(e,key);if(n.type!=='skill'||!n.external_id?.startsWith(TEMPLATE)||!n.metadata.engine_template)fail(400,'Modèle de workflow requis');return n;};
  const execution=async(e,key)=>{const n=await getNode(e,key);if(n.type!=='note'||!n.external_id?.startsWith(RUN)||!n.metadata.engine_run)fail(400,'Exécution de workflow requise');return n;};
  const project=async(e,key)=>{const n=await getNode(e,key);if(n.type!=='project'||['done','archived'].includes(n.status))fail(400,'Projet ouvert requis');return n;};
- const skill=async(e,key)=>{const n=await getNode(e,key);if(n.type!=='skill'||n.status==='archived'||isEngineNode(n))fail(400,'Skill actif ordinaire requis');return n;};
+ const skill=async(e,key)=>{const n=await getNode(e,key);if(n.type!=='skill'||n.status==='archived'||isEngineNode(n)||n.external_id?.startsWith('agent-profile-v1:'))fail(400,'Skill actif ordinaire requis');return n;};
  const find=async(e,external)=>first(e,'SELECT id,deleted_at FROM nodes WHERE external_id=?',external);
  const briefTemplate=n=>({id:n.id,title:n.title,revision:n.revision,status:n.status,...n.metadata.engine_template});
  const brief=n=>({id:n.id,title:n.title,project_id:n.project_id,revision:n.revision,updated_at:n.updated_at,...n.metadata.engine_run});

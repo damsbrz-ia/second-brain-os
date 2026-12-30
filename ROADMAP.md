@@ -18,3 +18,5 @@ Aucun pourcentage arbitraire : progression fonctionnelle par tâches réelles de
 - V0.22 : briefing, pilotage des échéances, couverture des liens de mémoire, suggestions de missions préremplies ; pas d'exécution autonome ni de nouvelle notification. Déploiement et test iPhone en attente.
 
 - V0.23 : moteur de workflows, validations et reprises durables, planification opt-in, MCP. Tests locaux réussis ; déploiement et iPhone à vérifier. Les étapes externes restent manuelles ; pas d'agent IA distant.
+
+- V0.24 : profils d'agents, coordination de missions, dépendances, lien workflow, budget déclaré, soumission/validation et historique. Orchestration déclarative (pas d'agent IA distant). Fusion/déploiement et test iPhone en attente.

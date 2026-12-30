@@ -234,6 +234,19 @@ try{
  const wfRead=await grant(true,'brain:read');assert.equal((await missionCall('workflow_engine_run',{id:wfNext.id},wfRead.access_token)).state,'done');
  assert.ok(!guestTools.some(t=>t.name.startsWith('workflow_engine_')));
  console.log('PASS V0.23 OAuth D1 workflow reads, writes, owner approval and guest isolation');
+ const agentWrite=await grant(true);
+ const agentMission=await missionCall('start_mission',{project_id:mp.id,request_id:'agent-oauth-mission',title:'Agent mission',objective:'Fixture',kind:'research'},agentWrite.access_token);
+ const prof=await missionCall('agent_create',{request_id:'agent-oauth',title:'Researcher',role:'Research',kinds:['research'],default_budget:1000},agentWrite.access_token);
+ const suggestion=await missionCall('agent_recommend',{mission_id:agentMission.node.id},agentWrite.access_token);assert.equal(suggestion.candidates[0].id,prof.profile.id);
+ const assigned=await missionCall('agent_assign',{mission_id:agentMission.node.id,agent_id:prof.profile.id},agentWrite.access_token);
+ const started=await missionCall('agent_transition',{id:assigned.assignment.id,revision:assigned.assignment.revision,action:'start',reason:'Fixture',confirmed:true},agentWrite.access_token);assert.equal(started.state,'running');
+ const ar=await missionCall('record_mission_report',{mission_id:agentMission.node.id,request_id:'agent-oauth-report',title:'Report',work_done:'Local work',results:'Test'},agentWrite.access_token);
+ const submitted=await missionCall('agent_transition',{id:started.id,revision:started.revision,action:'submit',reason:'Fixture',confirmed:true,report_id:ar.node.id,estimated_tokens:400},agentWrite.access_token);
+ const approval={id:submitted.id,revision:submitted.revision,action:'approve',reason:'Local owner',confirmed:true};
+ const agentDenied=await (await rpc('tools/call',{name:'agent_transition',arguments:approval},agentWrite.access_token)).json();assert.ok(agentDenied.error||agentDenied.result?.isError);
+ const accepted=await req('/api/agents/transition',{method:'PATCH',headers:doc19Headers,body:JSON.stringify(approval)});assert.equal(accepted.status,200);assert.equal((await accepted.json()).state,'approved');
+ const agentRead=await grant(true,'brain:read');assert.equal((await missionCall('agent_assignment',{id:submitted.id},agentRead.access_token)).estimated_used,400);assert.ok(!guestTools.some(t=>t.name.startsWith('agent_')));
+ console.log('PASS V0.24 OAuth D1 agent profile, mission assignment, report, budget and owner validation; guest isolation');
  console.log('OAuth end-to-end: all local checks passed.');
 }finally{await mf.dispose();}
 

@@ -234,3 +234,9 @@ réelle à vérifier après fusion. Pas de dépense.
 - Moteur séquentiel persistant, modèles et instantanés, conditions, étapes de lecture internes, étapes manuelles, validation propriétaire, erreurs/reprise, historique, déclencheur quotidien opt-in borné. Écran Workflows et sept outils MCP.
 - Aucune migration, nouvelle dépendance, ressource Cloudflare, dépense, import de projets ou modification 3D. Aucune action externe automatique.
 - Tests locaux : 79/79 réussis, parcours DOM inclus. Dry-run Wrangler et test intégral OAuth/D1 Miniflare réussis. Fusion, déploiement, plugin et Safari iPhone restent à valider.
+
+## 30 décembre 2026 — V0.24 : orchestrateur d'agents
+- Base V0.23 main fusionnée (74079209475c3bc4e2e76bbc15d2fc4dd4844927).
+- Registre de profils et skills, recommandations déterministes par catégorie, attribution idempotente et dépendances, lien workflow de la mission, budget estimé déclaré, soumission de rapport révisée, validation propriétaire et historique. Écran Agents, huit outils MCP privés.
+- Pas de migration, dépendance, ressource Cloudflare, dépense, import de projets ou modification 3D. Pas d'exécution de modèle à distance.
+- Tests locaux : 81/81 réussis (Worker, SQLite et parcours DOM). Voir TEST_REPORT.md. Production et Safari iPhone restent à valider après fusion.
