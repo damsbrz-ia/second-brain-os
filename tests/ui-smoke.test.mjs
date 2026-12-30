@@ -40,9 +40,18 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
   return actualFetch(path,opt);
  };
  globalThis.fetch=fetchTracked;
+ sql.exec("INSERT INTO memory_evolution(day,recorded_at,node_count,confirmed_count,suggested_count,counts,partial) VALUES ('2026-12-01','2026-12-01T01:00Z',0,0,0,'{}',0),('2026-12-03','2026-12-03T01:00Z',4,0,0,'{}',1)");
  ids.token.value=env.OWNER_TOKEN;
  await Promise.all([ids['login-form'].fire('submit'),ids['login-form'].fire('submit')]);
  assert.equal(sessionCalls,1);
+ await until(()=>contains(ids.dashboard,'≥4'));
+ const graph=ids.dashboard.children.find(e=>e.className==='insights');
+ const bars=graph.children[0].children.at(-1).children;
+ assert.deepEqual(bars.map(e=>e.children[0].textContent),['01/12','03/12']);
+ assert.deepEqual(bars.map(e=>e.style['--level']),['0%','100%']);
+ assert.equal(graph.children[1].children[1].children[0].children[0].children[0].textContent,'4');
+ assert.equal(ids.dashboard.children[0].children.length,4);
+ assert.ok(contains(ids.dashboard,'Documents'));
  ids['app-header'].getBoundingClientRect=()=>({bottom:82.2});await ids['menu-btn'].fire('click');assert.equal(ids['menu-btn'].attrs['aria-expanded'],'true');assert.ok(ids.sidebar._classes.has('open'));assert.equal(ids.sidebar.style['--sidebar-top'],'83px');await ids['menu-btn'].fire('click');assert.equal(ids['menu-btn'].attrs['aria-expanded'],'false');assert.ok(!ids.sidebar._classes.has('open'));await ids['menu-btn'].fire('click');assert.equal(ids.app.hidden,false);assert.equal(ids['page-title'].textContent,'Accueil');assert.ok(contains(ids.dashboard,'Fixture projet'));assert.ok(contains(ids.dashboard,'Consommation MCP'));assert.ok(contains(ids.dashboard,'Cette semaine'));assert.ok(contains(ids.dashboard,'≈ 0'));
  const card=ids.dashboard.children.flatMap(x=>x.children).flatMap(x=>x.children).find(e=>e.tagName==='BUTTON'&&contains(e,'Fixture projet'));
  assert.ok(card);await card.fire('click');await until(()=>contains(ids.items,'Fixture tâche'));

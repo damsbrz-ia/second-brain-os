@@ -120,3 +120,9 @@ Le test OAuth local utilise Miniflare et le bundle Wrangler dry-run ; statut dé
 - npm test : 81/81 réussis. Deux nouveaux tests Worker/SQLite (profil et idempotence, correspondance, dépendances du même projet et validation, workflow lié, rapport révisé, conflit, budget déclaré cumulé, dépassement et reprise, droits propriétaire, lecture seule et progression projet inchangée). Parcours DOM étendu : création de profil, recommandation, attribution et démarrage. DOM simulé, pas Safari.
 - npm run test:oauth : dry-run Wrangler et test complet OAuth/D1 Miniflare réussis. Création profil et mission, attribution, démarrage, rapport/estimation, refus d'approbation via MCP, validation par REST propriétaire, lecture OAuth, exclusion invités. Fixtures isolées.
 - Restent fusion PR, Cloudflare Production, actualisation du plugin, vérification Safari et MCP distant. Pas de test de charge, aucune consommation réelle de modèle mesurée. Aucun service supplémentaire.
+
+## V1.0 · 30 décembre 2026
+- npm test, Node 24, 81/81. Le test UI avec Worker et SQLite en mémoire vérifie les quatre cartes, le total, l’ordre des dates non consécutives, le minimum partiel et les proportions zéro et maximum. Ce DOM minimal ne calcule pas le rendu CSS.
+- npm run test:oauth réussi en local avec compilation Wrangler sans publication et scénarios OAuth dont accès invité.
+- Contrôle visuel non validé. Le lanceur Chromium local pointe vers un binaire absent et le navigateur distant ne peut pas accéder au serveur local. Pour rejouer avec Chromium installé dans /usr/bin/chromium et Playwright Python, lancer python -m http.server 8558 --bind 127.0.0.1 --directory public puis python scripts/test-v1-browser.py dans un autre terminal. Les réponses API du test navigateur sont synthétiques et isolées.
+- Safari sur iPhone, PWA et production Cloudflare à vérifier après fusion.
