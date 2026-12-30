@@ -70,3 +70,14 @@ test('Refonte visuelle : inertie bornée, freinage et limites de caméra',async(
  const yaw=cam.yaw;orbitStep(cam,next,10000);assert.ok(cam.yaw-yaw<.5);
  const flat={yaw:0,pitch:1,flat:true};orbitStep(flat,v,16);assert.equal(flat.pitch,1);
 });
+
+test('LARP : aucun point ou lien ne dépasse les fiches visibles, coffre vide sans étoiles',async()=>{
+ const {buildGeometry,BACKGROUND_FRAGMENT}=await import('../public/galaxy-webgl.mjs');
+ const nodes=[{id:'a',type:'project',importance:3},{id:'b',type:'knowledge',importance:2}],positions=new Map(nodes.map(n=>[n.id,coordinates(n)]));
+ const edges=[{source_id:'a',target_id:'b',status:'confirmed'},{source_id:'a',target_id:'a',status:'rejected'}];
+ const filtered=buildGeometry({nodes:[nodes[0]],edges},positions,{});
+ assert.equal(filtered.stars.length,9);assert.equal(filtered.confirmed.length,0);assert.equal(filtered.suggested.length,0);
+ const empty=buildGeometry({nodes:[],edges},positions,{});
+ assert.deepEqual([empty.stars.length,empty.confirmed.length,empty.suggested.length],[0,0,0]);
+ assert.doesNotMatch(BACKGROUND_FRAGMENT,/float star|vec2 grid/);
+});
