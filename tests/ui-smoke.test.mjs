@@ -102,6 +102,14 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  workflowField('Projet').value=p.id;await find(ids.dashboard,'Lancer le workflow').fire('click');
  await until(()=>contains(ids.dashboard,'Terminer cette étape'));workflowField('Résultat ou motif').value='Résultat fixture UI';await find(ids.dashboard,'Terminer cette étape').fire('click');
  await until(()=>contains(ids.dashboard,'Terminée')&&contains(ids.dashboard,'Résultat fixture UI'));assert.ok(contains(ids.dashboard,'Historique'));
+ const agentsNav=find(ids.nav,'◉  Agents');await agentsNav.fire('click');await until(()=>contains(ids.dashboard,'Créer un profil agent'));
+ workflowField('Nom de l’agent').value='Fixture agent';workflowField('Rôle').value='Coordonner';workflowField('Recherche').checked=true;
+ await find(ids.dashboard,'Enregistrer le profil').fire('click');await until(()=>contains(ids.dashboard,'Budget par défaut :'));
+ const agentMission=await (await actualFetch('/api/missions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({request_id:'agent-ui',project_id:p.id,title:'UI agent mission',objective:'Test',kind:'research'})})).json();
+ await agentsNav.fire('click');await until(()=>contains(ids.dashboard,'Attribuer une mission'));workflowField('Mission').value=agentMission.node.id;
+ await find(ids.dashboard,'Rechercher les agents compatibles').fire('click');await until(()=>contains(ids.dashboard,'1 profil(s) compatible(s)'));
+ const profile=(await (await actualFetch('/api/agents')).json()).profiles[0];workflowField('Agent compatible').value=profile.id;
+ await find(ids.dashboard,'Attribuer la mission').fire('click');await until(()=>contains(ids.dashboard,'Démarrer la mission'));workflowField('Motif de l’intervention').value='Lancer fixture';await find(ids.dashboard,'Démarrer la mission').fire('click');await until(()=>contains(ids.dashboard,'Soumettre le résultat'));assert.ok(contains(ids.dashboard,'Historique des interventions'));
  const settings=find(ids.nav,'▰  Paramètres');assert.ok(settings);await settings.fire('click');await until(()=>contains(ids.dashboard,'Télécharger une sauvegarde chiffrée'));
  assert.ok(contains(ids.dashboard,'Depuis le début'));assert.ok(contains(ids.dashboard,'Optimisation des tokens'));
  const optimizer=ids.dashboard.children.find(e=>contains(e,'Optimisation des tokens'));
