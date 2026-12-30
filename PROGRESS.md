@@ -251,3 +251,9 @@ réelle à vérifier après fusion. Pas de dépense.
 - Raccourci galaxie connecté au total réel des fiches ; suppression de la constellation décorative de 850 points et des étoiles artificielles du fond WebGL. Couleurs des types communes à l'anneau et au graphe. Les suggestions restent distinctes des liens confirmés et masquées par défaut. Les halos et anneaux sont des effets visuels, pas des données.
 - Aucun nouveau mode fictif, donnée privée, import, nouvelle dépendance, migration, dépense ou modification d'API/MCP. Aucun changement de l'animation d'introduction existante.
 - Tests locaux : 82/82 ; dry-run Wrangler et test intégral OAuth/D1 Miniflare réussis. Vérification visuelle Safari/iPhone et rendu WebGL réel à faire après fusion. PR uniquement, pas de déploiement.
+
+## 30 décembre 2026 — V1, correctif de refonte Command Center
+- Retour sur la PR 30 : fichiers servis par Cloudflare identiques aux blobs GitHub, mais disposition constatée trop proche de l'ancienne. Refonte structurelle, et non simple recoloration.
+- Accueil : atlas neuronal réel en premier, total des fiches, quatre compteurs regroupés, accès directs aux deux vues existantes, graphiques et projets/agenda avant consommation MCP. Sur grand écran, atlas et compteurs côte à côte ; sur iPhone, barre de navigation compacte. Aucun mode ni donnée de démonstration ajouté.
+- Atlas statique et local au navigateur : lecture authentifiée déjà existante, au maximum 180 fiches et 300 relations, liens confirmés uniquement, aperçu partiel signalé. Aucune animation ou requête périodique nouvelle. Vue Galaxie : commandes d'affichage en haut, carte avant les filtres détaillés.
+- Feuille de style dédiée et URL d'actifs versionnée. Régression : 83/83 npm test, dry-run Wrangler et scenario complet OAuth/D1 Miniflare réussis. Aucun changement backend, migration, dépendance, dépense ou import. PR uniquement ; rendu visuel Safari iPhone à vérifier.

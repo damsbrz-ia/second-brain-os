@@ -32,6 +32,7 @@ test('Galaxie : harnais Canvas, dessin, boutons et ouverture de fiche',async()=>
  find(root,'Carte neuronale').handlers.click();tick();assert.ok(find(root,'Vue 3D'));
  find(root,'Alpha · Projets').handlers.click();tick();find(root,'Ouvrir la fiche').handlers.click();assert.equal(opened,'a');
  cleanup();assert.equal(frames.size,0);
+ const second=new E('div');const stop=mountGalaxy(second,{nodes,edges:[],partial:false},()=>{},{initialView:'3d'});assert.ok(find(second,'Carte neuronale'));tick();stop();assert.equal(frames.size,0);
 });
 test('V0.14 : ciblage caméra, géométrie réelle et plafond de pixels',async()=>{
  const {buildGeometry,renderSize}=await import('../public/galaxy-webgl.mjs');
@@ -80,4 +81,17 @@ test('LARP : aucun point ou lien ne dépasse les fiches visibles, coffre vide sa
  const empty=buildGeometry({nodes:[],edges},positions,{});
  assert.deepEqual([empty.stars.length,empty.confirmed.length,empty.suggested.length],[0,0,0]);
  assert.doesNotMatch(BACKGROUND_FRAGMENT,/float star|vec2 grid/);
+});
+
+test('Command Center : aperçu dessine une fois les fiches et les liens confirmés réels',async()=>{
+ const {previewGeometry,drawMemoryPreview}=await import('../public/memory-preview.mjs');
+ const nodes=[{id:'p',title:'Fixture projet',type:'project',importance:5},{id:'k',title:'Fixture savoir',type:'knowledge',project_id:'p',importance:3}];
+ const edges=[{source_id:'p',target_id:'k',status:'confirmed'},{source_id:'k',target_id:'p',status:'suggested'},{source_id:'p',target_id:'absent',status:'confirmed'}];
+ const data={nodes,edges,partial:true},g=previewGeometry(data);assert.equal(g.nodes.length,2);assert.equal(g.edges.length,1);assert.equal(g.partial,true);
+ let points=0,links=0,cleared=0;
+ const ctx={clearRect(){cleared++},beginPath(){},moveTo(){},lineTo(){links++},stroke(){},createRadialGradient(){return {addColorStop(){}}},fillRect(){},arc(){points++},fill(){}};
+ const canvas={getContext:()=>ctx};
+ assert.equal(drawMemoryPreview(canvas,data),true);assert.equal(canvas.width,680);assert.equal(canvas.height,520);assert.equal(points,2);assert.equal(links,1);
+ drawMemoryPreview(canvas,{nodes:[],edges:[],partial:false});assert.equal(points,2);assert.equal(links,1);assert.equal(cleared,2);
+ assert.equal(drawMemoryPreview({},data),false);
 });

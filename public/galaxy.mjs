@@ -40,7 +40,7 @@ export function visibleGraph(data,{type='',query='',suggestions=false,until='',s
  const q=query.trim().toLocaleLowerCase('fr'),nodes=data.nodes.filter(n=>(!type||n.type===type)&&(!q||n.title.toLocaleLowerCase('fr').includes(q))&&(!until||creationDay(n.created_at)&&creationDay(n.created_at)<=until)&&(!since||creationDay(n.created_at)>=since)),ids=new Set(nodes.map(n=>n.id));
  return {nodes,edges:data.edges.filter(e=>ids.has(e.source_id)&&ids.has(e.target_id)&&(e.status==='confirmed'||suggestions&&e.status==='suggested'))};
 }
-export function mountGalaxy(root,data,open,{newIds=[]}={}){
+export function mountGalaxy(root,data,open,{newIds=[],initialView='neural'}={}){
  const doc=root.ownerDocument||document,win=doc.defaultView||globalThis;
  const el=(tag,text,cls)=>{const a=doc.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a;};
  const btn=(text,fn)=>{const b=el('button',text,'secondary');b.type='button';b.addEventListener('click',fn);return b;};
@@ -50,7 +50,7 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
  const timeFilter=el('select');timeFilter.setAttribute('aria-label','Période de création');for(const [v,label] of [['','Toutes les dates'],['7','7 derniers jours'],['30','30 derniers jours'],['cutoff','Jusqu’à une date']]){const o=el('option',label);o.value=v;timeFilter.append(o);}
  const cutoff=el('input');cutoff.type='date';cutoff.setAttribute('aria-label','Date limite de création (Paris)');cutoff.max=creationDay(new Date());cutoff.value=cutoff.max;cutoff.hidden=true;
  const timeNote=el('p','Filtre des fiches encore présentes selon leur date de création (Paris). Les liens sont ceux d’aujourd’hui, pas une reconstruction du passé.','galaxy-mode');
- const camera={yaw:.22,pitch:1.04,zoom:1,flat:true,target:{x:0,y:0,z:0}};let selected=null,filter={},frame=0,dead=false,hit=[],width=0,height=0,scene={nodes:[],edges:[]},ctx=null;
+ const camera={yaw:.22,pitch:initialView==='3d'?1.04:Math.PI/2,zoom:initialView==='3d'?1.55:1,flat:initialView!=='3d',target:{x:0,y:0,z:0}};let selected=null,filter={},frame=0,dead=false,hit=[],width=0,height=0,scene={nodes:[],edges:[]},ctx=null;
  try{ctx=canvas.getContext?.('2d')||null}catch{}
  const gpu=el('canvas',undefined,'galaxy-canvas'),stage=el('div',undefined,'galaxy-stage'),mode=el('p',undefined,'galaxy-mode');
  let renderer=createWebGLRenderer(gpu),paused=!!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,immersive=false,flight=null,last=0,dirty=true,ratio=1,eco=true,arrivalStart=null,coast=null,sceneClock=0,clockLast=null;
@@ -71,15 +71,15 @@ export function mountGalaxy(root,data,open,{newIds=[]}={}){
  gpu.setAttribute('aria-label','Galaxie WebGL interactive ; utiliser la liste pour accéder aux fiches.');
  canvas.setAttribute('aria-label','Galaxie interactive : glisser pour déplacer ou tourner, pincer pour zoomer. Liste des fiches disponible sous la carte.');
  const reset=btn('Recentrer',()=>{Object.assign(camera,{yaw:.22,pitch:camera.flat?Math.PI/2:1.04,zoom:camera.flat?1:1.55,target:{...zero}});flight=null;coast=null;drawSoon()});
- const flat=btn('Vue 3D',()=>{camera.flat=!camera.flat;camera.pitch=camera.flat?Math.PI/2:1.04;camera.target={...zero};camera.zoom=camera.flat?1:1.55;flat.textContent=camera.flat?'Vue 3D':'Carte neuronale';flight=null;coast=null;sync();resize()});
+ const flat=btn(camera.flat?'Vue 3D':'Carte neuronale',()=>{camera.flat=!camera.flat;camera.pitch=camera.flat?Math.PI/2:1.04;camera.target={...zero};camera.zoom=camera.flat?1:1.55;flat.textContent=camera.flat?'Vue 3D':'Carte neuronale';flight=null;coast=null;sync();resize()});
  const plus=btn('＋',()=>zoom(1.25)),minus=btn('−',()=>zoom(.8));plus.setAttribute('aria-label','Zoom avant');minus.setAttribute('aria-label','Zoom arrière');
  const suggestions=btn('Suggestions : masquées',()=>{filter.suggestions=!filter.suggestions;suggestions.setAttribute('aria-pressed',String(filter.suggestions));suggestions.textContent=filter.suggestions?'Suggestions : visibles':'Suggestions : masquées';refresh()});
  const immersiveButton=btn('Immersion',immersion),pause=btn(paused?'Animer':'Pause',()=>{paused=!paused;pause.textContent=paused?'Animer':'Pause';if(paused){flight=null;coast=null;}pause.setAttribute('aria-pressed',String(paused));clockLast=null;drawSoon()}),quality=btn('Éco',()=>{eco=!eco;quality.textContent=eco?'Éco':'HD';resize()});
- pause.setAttribute('aria-pressed',String(paused));suggestions.setAttribute('aria-pressed','false');tools.append(select,search,timeFilter,cutoff,plus,minus,reset,flat,suggestions,immersiveButton,pause,quality);root.append(tools,counts,mode,timeNote);
+ pause.setAttribute('aria-pressed',String(paused));suggestions.setAttribute('aria-pressed','false');const filters=el('div',undefined,'galaxy-filters');filters.append(select,search,timeFilter,cutoff,suggestions);tools.append(flat,immersiveButton,pause,quality,minus,plus,reset);root.append(counts,tools);
  if(!ctx){camera.flat=false;camera.zoom=1.55;flat.disabled=true;}
  if(ctx||renderer){stage.append(canvas,gpu);root.append(stage);sync();}else{root.append(el('p','Rendu graphique indisponible : utilise la liste des fiches.'));plus.disabled=minus.disabled=flat.disabled=reset.disabled=immersiveButton.disabled=pause.disabled=quality.disabled=true;}
  for(const [type,label] of Object.entries(LABELS)){const l=el('span',label,'galaxy-type');l.style.color=COLORS[type];legend.append(l);}
- root.append(legend,el('p','Traits pleins : relations confirmées. Pointillés : suggestions (si affichées).','galaxy-mode'),detail,list);
+ root.append(mode,filters,timeNote,legend,el('p','Traits pleins : relations confirmées. Pointillés : suggestions (si affichées).','galaxy-mode'),detail,list);
  function zoom(f){flight=null;coast=null;camera.zoom=Math.max(.5,Math.min(camera.flat?12:5,camera.zoom*f));drawSoon();}
  function choose(n){selected=n;upload();detail.replaceChildren();if(!n){detail.append(el('p','Sélectionne un neurone ou une fiche.'));drawSoon();return;}
   detail.append(el('strong',n.title),el('p',(LABELS[n.type]||n.type)+' · Importance '+n.importance+'/5'+(creationDay(n.created_at)?' · Créée le '+creationDay(n.created_at):'')),btn('Ouvrir la fiche',()=>{if(immersive)immersion();open(n.id)}),btn('Centrer sur la fiche',()=>travel(n)));
