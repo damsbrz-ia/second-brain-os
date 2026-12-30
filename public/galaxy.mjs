@@ -1,7 +1,7 @@
 import {neuralLayout,neuralPoint} from './neural-layout.mjs';
 import {buildGeometry,createWebGLRenderer,renderSize} from './galaxy-webgl.mjs';
 // Three spatial coordinates, perspective camera, Canvas renderer (no external library).
-export const COLORS={project:'#ff923f',knowledge:'#65d9ff',skill:'#b19cff',appointment:'#ff77ac',document:'#e8e4d8',goal:'#f8d260',task:'#69e6ab',decision:'#ff806f',report:'#a8b7ff',note:'#bec7d0'};
+export const COLORS={project:'#bb9bff',knowledge:'#83e5e3',skill:'#f3be8c',appointment:'#f8d260',document:'#88b3ff',goal:'#a5e5ad',task:'#69e6ab',decision:'#c49bf5',report:'#eb9ed2',note:'#bec7d0'};
 export const LABELS={project:'Projets',knowledge:'Connaissances',skill:'Skills',appointment:'Rendez-vous',document:'Documents',goal:'Objectifs',task:'Tâches',decision:'Décisions',report:'Rapports',note:'Notes'};
 export function hash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return(h>>>0)/4294967296;}
 export function coordinates(n){
@@ -40,7 +40,8 @@ export function visibleGraph(data,{type='',query='',suggestions=false,until='',s
  const q=query.trim().toLocaleLowerCase('fr'),nodes=data.nodes.filter(n=>(!type||n.type===type)&&(!q||n.title.toLocaleLowerCase('fr').includes(q))&&(!until||creationDay(n.created_at)&&creationDay(n.created_at)<=until)&&(!since||creationDay(n.created_at)>=since)),ids=new Set(nodes.map(n=>n.id));
  return {nodes,edges:data.edges.filter(e=>ids.has(e.source_id)&&ids.has(e.target_id)&&(e.status==='confirmed'||suggestions&&e.status==='suggested'))};
 }
-export function mountGalaxy(root,data,open,{newIds=[],initialView='neural'}={}){
+export function mountGalaxy(root,data,open,{newIds=[],initialView='neural',studio=false,compact=false}={}){
+ if(studio)root.className+=' studio-renderer';
  const doc=root.ownerDocument||document,win=doc.defaultView||globalThis;
  const el=(tag,text,cls)=>{const a=doc.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a;};
  const btn=(text,fn)=>{const b=el('button',text,'secondary');b.type='button';b.addEventListener('click',fn);return b;};
@@ -53,17 +54,18 @@ export function mountGalaxy(root,data,open,{newIds=[],initialView='neural'}={}){
  const camera={yaw:.22,pitch:initialView==='3d'?1.04:Math.PI/2,zoom:initialView==='3d'?1.55:1,flat:initialView!=='3d',target:{x:0,y:0,z:0}};let selected=null,filter={},frame=0,dead=false,hit=[],width=0,height=0,scene={nodes:[],edges:[]},ctx=null;
  try{ctx=canvas.getContext?.('2d')||null}catch{}
  const gpu=el('canvas',undefined,'galaxy-canvas'),stage=el('div',undefined,'galaxy-stage'),mode=el('p',undefined,'galaxy-mode');
- let renderer=createWebGLRenderer(gpu),paused=!!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,immersive=false,flight=null,last=0,dirty=true,ratio=1,eco=true,arrivalStart=null,coast=null,sceneClock=0,clockLast=null;
+ let renderer=createWebGLRenderer(gpu),paused=compact||!!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,immersive=false,flight=null,last=0,dirty=true,ratio=1,eco=true,arrivalStart=null,coast=null,sceneClock=0,clockLast=null;
  const added=new Set(newIds),zero={x:0,y:0,z:0};
  function active(){return renderer&&!camera.flat?gpu:canvas;}
- function sync(){gpu.hidden=active()!==gpu;canvas.hidden=active()!==canvas;mode.textContent=camera.flat?'Carte neuronale · Chaque point est une fiche réelle. Glisser pour déplacer, pincer pour zoomer.':(renderer?'WebGL':'Canvas')+' · Vue 3D · Chaque étoile est une fiche réelle.';canvas.className='galaxy-canvas'+(camera.flat?' neural-map':'');}
+ const sceneTitle=el('strong'),sceneSubtitle=el('small');
+ function sync(){if(studio){sceneTitle.textContent=camera.flat?'Neural':'Galaxy';sceneSubtitle.textContent=camera.flat?'Réseau de connaissances':'Cartographie de la mémoire';for(const [b,on] of [[galaxyMode,!camera.flat],[neuralMode,camera.flat]]){b.className=on?'selected':'secondary';b.setAttribute('aria-pressed',String(on));}}gpu.hidden=active()!==gpu;canvas.hidden=active()!==canvas;mode.textContent=camera.flat?'Carte neuronale · Chaque point est une fiche réelle. Glisser pour déplacer, pincer pour zoomer.':(renderer?'WebGL':'Canvas')+' · Vue 3D · Chaque étoile est une fiche réelle.';canvas.className='galaxy-canvas'+(camera.flat?' neural-map':'');}
  function upload(){renderer?.setScene(buildGeometry(scene,positions,COLORS,selected?.id,added));}
  function motion(){return !paused&&!doc.hidden&&renderer&&!camera.flat;}
  function travel(n){const p=layout().get(n.id);if(!p)return;coast=null;if(paused){camera.target={...p};camera.zoom=3.1;}else flight={from:{...camera.target},to:p,z:camera.zoom,start:null};drawSoon();}
  function immersion(){immersive=!immersive;root.className=immersive?root.className+' galaxy-immersive':root.className.replace(/ galaxy-immersive/g,'');immersiveButton.textContent=immersive?'Quitter l’immersion':'Immersion';resize();}
  function onKey(e){if(e.key==='Escape'&&immersive){immersion();}}
  function visibility(){clockLast=null;if(doc.hidden){coast=null;flight=null;if(frame)win.cancelAnimationFrame(frame);frame=0;}else drawSoon();}
- function lost(e){e.preventDefault();renderer?.dispose();renderer=null;flight=null;coast=null;sync();if(!ctx){mode.textContent='Rendu graphique indisponible : utilise la liste des fiches.';stage.hidden=true;}resize();}
+ function lost(e){e.preventDefault();renderer?.dispose();renderer=null;flight=null;coast=null;sync();if(!ctx){if(immersive)immersion();mode.textContent='Rendu graphique indisponible : utilise la liste des fiches.';stage.hidden=true;}resize();}
  const positions=new Map(data.nodes.map(n=>[n.id,coordinates(n)]));
  const neural=neuralLayout(data.nodes,LABELS);
  const pointFor=p=>camera.flat?neuralPoint(p,camera,width,height):projectPoint(p,camera,width,height);
@@ -71,17 +73,26 @@ export function mountGalaxy(root,data,open,{newIds=[],initialView='neural'}={}){
  gpu.setAttribute('aria-label','Galaxie WebGL interactive ; utiliser la liste pour accéder aux fiches.');
  canvas.setAttribute('aria-label','Galaxie interactive : glisser pour déplacer ou tourner, pincer pour zoomer. Liste des fiches disponible sous la carte.');
  const reset=btn('Recentrer',()=>{Object.assign(camera,{yaw:.22,pitch:camera.flat?Math.PI/2:1.04,zoom:camera.flat?1:1.55,target:{...zero}});flight=null;coast=null;drawSoon()});
- const flat=btn(camera.flat?'Vue 3D':'Carte neuronale',()=>{camera.flat=!camera.flat;camera.pitch=camera.flat?Math.PI/2:1.04;camera.target={...zero};camera.zoom=camera.flat?1:1.55;flat.textContent=camera.flat?'Vue 3D':'Carte neuronale';flight=null;coast=null;sync();resize()});
+ function changeMode(toFlat){if(camera.flat===toFlat||toFlat&&!ctx)return;camera.flat=toFlat;camera.pitch=camera.flat?Math.PI/2:1.04;camera.target={...zero};camera.zoom=camera.flat?1:1.55;flat.textContent=camera.flat?'Vue 3D':'Carte neuronale';flight=null;coast=null;sync();resize();}
+ const flat=btn(camera.flat?'Vue 3D':'Carte neuronale',()=>changeMode(!camera.flat));
+ const galaxyMode=btn('✳ Galaxy 3D',()=>changeMode(false)),neuralMode=btn('⌘ Neural',()=>changeMode(true));
  const plus=btn('＋',()=>zoom(1.25)),minus=btn('−',()=>zoom(.8));plus.setAttribute('aria-label','Zoom avant');minus.setAttribute('aria-label','Zoom arrière');
  const suggestions=btn('Suggestions : masquées',()=>{filter.suggestions=!filter.suggestions;suggestions.setAttribute('aria-pressed',String(filter.suggestions));suggestions.textContent=filter.suggestions?'Suggestions : visibles':'Suggestions : masquées';refresh()});
  const immersiveButton=btn('Immersion',immersion),pause=btn(paused?'Animer':'Pause',()=>{paused=!paused;pause.textContent=paused?'Animer':'Pause';if(paused){flight=null;coast=null;}pause.setAttribute('aria-pressed',String(paused));clockLast=null;drawSoon()}),quality=btn('Éco',()=>{eco=!eco;quality.textContent=eco?'Éco':'HD';resize()});
- pause.setAttribute('aria-pressed',String(paused));suggestions.setAttribute('aria-pressed','false');const filters=el('div',undefined,'galaxy-filters');filters.append(select,search,timeFilter,cutoff,suggestions);tools.append(flat,immersiveButton,pause,quality,minus,plus,reset);root.append(counts,tools);
- if(!ctx){camera.flat=false;camera.zoom=1.55;flat.disabled=true;}
- if(ctx||renderer){stage.append(canvas,gpu);root.append(stage);sync();}else{root.append(el('p','Rendu graphique indisponible : utilise la liste des fiches.'));plus.disabled=minus.disabled=flat.disabled=reset.disabled=immersiveButton.disabled=pause.disabled=quality.disabled=true;}
+ pause.setAttribute('aria-pressed',String(paused));suggestions.setAttribute('aria-pressed','false');const filters=el('div',undefined,'galaxy-filters');filters.append(select,search,timeFilter,cutoff,suggestions);tools.append(flat,immersiveButton,pause,quality,minus,plus,reset);
+ if(!ctx){camera.flat=false;camera.zoom=1.55;flat.disabled=true;neuralMode.disabled=true;}
+ if(ctx||renderer){stage.append(canvas,gpu);}else{stage.append(el('p','Rendu graphique indisponible : utilise la liste des fiches.','scene-unavailable'));plus.disabled=minus.disabled=flat.disabled=reset.disabled=immersiveButton.disabled=pause.disabled=quality.disabled=galaxyMode.disabled=neuralMode.disabled=true;}
  for(const [type,label] of Object.entries(LABELS)){const l=el('span',label,'galaxy-type');l.style.color=COLORS[type];legend.append(l);}
- root.append(mode,filters,timeNote,legend,el('p','Traits pleins : relations confirmées. Pointillés : suggestions (si affichées).','galaxy-mode'),detail,list);
+ if(studio){
+  const head=el('div',undefined,'studio-scene-head'),name=el('div',undefined,'studio-scene-name'),actions=el('div',undefined,'studio-scene-actions'),bottom=el('div',undefined,'studio-scene-bottom'),strip=el('div',undefined,'studio-mode-strip');
+  name.append(sceneTitle,sceneSubtitle);actions.append(pause,reset,immersiveButton);head.append(name,actions);const miniLegend=el('div',undefined,'studio-mini-legend');for(const type of ['project','knowledge','skill']){if(!data.nodes.some(n=>n.type===type))continue;const chip=el('span',LABELS[type]);chip.style.color=COLORS[type];miniLegend.append(chip);}bottom.append(miniLegend,el('span','Glisser · Pincer · Explorer','studio-gesture-hint'));
+  stage.append(head,bottom);strip.append(galaxyMode,neuralMode,minus,plus,quality);root.append(stage,strip,counts,mode);
+  if(!compact)root.append(filters,timeNote,legend,el('p','Traits pleins : relations confirmées. Pointillés : suggestions (si affichées).','galaxy-mode'));
+  root.append(detail);if(compact){const records=el('details',undefined,'studio-records');records.append(el('summary','Fiches de la galaxie'),list);root.append(records);}else root.append(list);
+ }else{root.append(counts,tools,stage,mode,filters,timeNote,legend,el('p','Traits pleins : relations confirmées. Pointillés : suggestions (si affichées).','galaxy-mode'),detail,list);}
+ sync();
  function zoom(f){flight=null;coast=null;camera.zoom=Math.max(.5,Math.min(camera.flat?12:5,camera.zoom*f));drawSoon();}
- function choose(n){selected=n;upload();detail.replaceChildren();if(!n){detail.append(el('p','Sélectionne un neurone ou une fiche.'));drawSoon();return;}
+ function choose(n){selected=n;upload();detail.hidden=compact&&!n;detail.replaceChildren();if(!n){detail.append(el('p','Sélectionne un neurone ou une fiche.'));drawSoon();return;}
   detail.append(el('strong',n.title),el('p',(LABELS[n.type]||n.type)+' · Importance '+n.importance+'/5'+(creationDay(n.created_at)?' · Créée le '+creationDay(n.created_at):'')),btn('Ouvrir la fiche',()=>{if(immersive)immersion();open(n.id)}),btn('Centrer sur la fiche',()=>travel(n)));
   const neighbors=data.edges.filter(e=>e.source_id===n.id||e.target_id===n.id).filter(e=>e.status==='confirmed'||filter.suggestions&&e.status==='suggested');
   detail.append(el('p',neighbors.length+' relation(s) chargée(s)'));
@@ -98,7 +109,7 @@ export function mountGalaxy(root,data,open,{newIds=[],initialView='neural'}={}){
  function drawSoon(){dirty=true;if((ctx||renderer)&&!frame&&!dead&&!doc.hidden)frame=win.requestAnimationFrame(draw);}
  function tick(){if(!frame&&!dead&&!doc.hidden&&(motion()||flight||coast))frame=win.requestAnimationFrame(draw);}
  const sprites=new Map();function sprite(color){if(sprites.has(color))return sprites.get(color);const c=doc.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),grad=g.createRadialGradient(32,32,1,32,32,32);grad.addColorStop(0,'#fff');grad.addColorStop(.12,color);grad.addColorStop(.34,color+'99');grad.addColorStop(1,color+'00');g.fillStyle=grad;g.fillRect(0,0,64,64);sprites.set(color,c);return c;}
- function draw(timestamp=0){frame=0;if(dead||(!ctx&&!renderer)||doc.hidden)return;if(!dirty&&!flight&&timestamp-last<(coast?33:eco?66:33)){tick();return;}dirty=false;last=timestamp;if(clockLast!==null&&!paused)sceneClock+=Math.min(100,timestamp-clockLast);clockLast=timestamp;if(coast){coast.v=orbitStep(camera,coast.v,timestamp-coast.last);coast.last=timestamp;if(Math.hypot(coast.v.x,coast.v.y)<.00025)coast=null;}if(added.size){if(arrivalStart===null)arrivalStart=timestamp;if(timestamp-arrivalStart>8000){added.clear();upload();}}
+ function draw(timestamp=0){frame=0;if(dead||(!ctx&&!renderer)||doc.hidden)return;if(!dirty&&!flight&&timestamp-last<(coast?33:eco?66:33)){tick();return;}dirty=false;last=timestamp;if(clockLast!==null&&!paused){const dt=Math.min(100,Math.max(0,timestamp-clockLast));sceneClock+=dt;if(studio&&renderer&&!camera.flat&&!flight&&!coast&&!pointers.size)camera.yaw+=dt*.000035;}clockLast=timestamp;if(coast){coast.v=orbitStep(camera,coast.v,timestamp-coast.last);coast.last=timestamp;if(Math.hypot(coast.v.x,coast.v.y)<.00025)coast=null;}if(added.size){if(arrivalStart===null)arrivalStart=timestamp;if(timestamp-arrivalStart>8000){added.clear();upload();}}
  if(flight){if(flight.start===null)flight.start=timestamp;const u=Math.min(1,(timestamp-flight.start)/950),v=u*u*(3-2*u);for(const k of ['x','y','z'])camera.target[k]=flight.from[k]+(flight.to[k]-flight.from[k])*v;camera.zoom=flight.z+(3.1-flight.z)*v;if(u===1)flight=null;}
  if(!(renderer&&!camera.flat)&&ctx)ctx.clearRect(0,0,width,height);const projected=new Map(),points=[];
   for(const n of scene.nodes){const p=pointFor(layout().get(n.id));if(p.x< -40||p.y< -40||p.x>width+40||p.y>height+40)continue;const size=camera.flat?Math.min(12,Math.max(n.type==='project'?3:1.15,(n.type==='project'?7:2.1+(n.importance||1)*.25)*Math.sqrt(camera.zoom)*Math.min(1,20/Math.sqrt(Math.max(1,scene.nodes.length))))):Math.min(25,Math.max(4,(3+n.importance*1.6)*(3/p.depth)*Math.sqrt(camera.zoom)));const point={...p,n,size};points.push(point);projected.set(n.id,point);}
