@@ -278,5 +278,5 @@ réelle à vérifier après fusion. Pas de dépense.
 
 ## 31 décembre 2026 — Mouvement LARP Studio
 - Adaptation des mouvements de la maquette à l’accueil et à la galaxie. Transition de 1,25 s entre projections 3D, caméra interpolée et reprise depuis la forme courante. Neural en volume et carte plane accessible séparément.
-- Champ décoratif indépendant des fiches et des liens. Les regroupements et la chronologie utilisent les fiches visibles. Aucun ajout aux données par le moteur graphique.
+- Suppression du champ décoratif sur Canvas et WebGL. Un point par identifiant de fiche visible. Les regroupements et la chronologie utilisent les fiches visibles. Aucun ajout aux données par le moteur graphique.
 - Animation automatique sauf préférence de réduction des mouvements. Pause, suspension hors champ et rendu Canvas allégé. Validation Safari physique et production à faire après fusion.
