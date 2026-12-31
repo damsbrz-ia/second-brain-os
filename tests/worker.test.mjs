@@ -916,3 +916,37 @@ test('V1.1 notifications : propriétaire, chiffrement RFC 8291, VAPID, Cron et r
  await scheduledPush(env,at+15*60000,fake);assert.equal(messages.length,3);
  await call('/api/push/setup','POST',{});assert.equal((await call('/api/push')).data.devices.length,0);
 });
+
+test('V1.2 widget: opt-in, clé dédiée, carte réelle bornée, aucune donnée textuelle, révocation',async()=>{
+ const {env,sqlite,call}=setup();
+ sqlite.exec(readFileSync(new URL('../migrations/0015_widget.sql',import.meta.url),'utf8'));
+ assert.equal((await call('/api/widget/snapshot','GET',undefined,'')).status,401);
+ assert.equal((await call('/api/widget/access','POST',{},env.WRITE_TOKEN)).status,403);
+ assert.equal((await call('/api/widget/access','GET',undefined,env.READ_TOKEN)).status,403);
+ const {token}= (await call('/api/widget/access','POST',{})).data;
+ assert.match(token,/^sbwg_[0-9a-f]{64}$/);assert.notEqual(sqlite.prepare('SELECT token_hash FROM widget_access').get().token_hash,token);
+ assert.equal((await call('/api/widget/access')).data.token,undefined);
+ const empty=await call('/api/widget/snapshot','GET',undefined,token);
+ assert.equal(empty.status,200);assert.equal(empty.data.counts.total,0);assert.deepEqual(empty.data.galaxy.points,[]);
+ assert.equal((await call('/api/nodes','GET',undefined,token)).status,401);
+ assert.equal((await call('/api/widget/snapshot','POST',{},token)).status,405);
+ assert.equal((await call('/api/widget/snapshot','GET',undefined,env.OWNER_TOKEN)).status,401);
+ const p=(await create(call,'project','TOP SECRET fixture')).data;
+ const k=(await create(call,'knowledge','Secret fixture',{project_id:p.id})).data;
+ await create(call,'task','Secret task',{project_id:p.id});
+ const snap=await call('/api/widget/snapshot','GET',undefined,token);
+ assert.equal(snap.data.counts.total,3);assert.equal(snap.data.counts.open_tasks,1);assert.equal(snap.data.galaxy.points.length,3);assert.ok(snap.data.galaxy.links.length);
+ assert.doesNotMatch(JSON.stringify(snap.data),/secret/i);assert.ok(!JSON.stringify(snap.data).includes(k.id));assert.equal(snap.headers.get('cache-control'),'no-store');
+ assert.equal((await call('/api/nodes/'+k.id,'DELETE')).status,200);
+ assert.equal((await call('/api/widget/snapshot','GET',undefined,token)).data.galaxy.points.length,2);
+ const insert=sqlite.prepare("INSERT INTO nodes(id,folder_id,type,title,created_at,updated_at) VALUES(?,'knowledge','note','Fixture','2026-12-31','2026-12-31')");
+ for(let i=0;i<241;i++)insert.run('widget-fixture-'+i);
+ const bounded=await call('/api/widget/snapshot','GET',undefined,token);
+ assert.equal(bounded.data.counts.total,243);assert.equal(bounded.data.galaxy.points.length,240);assert.equal(bounded.data.galaxy.partial,true);
+ assert.equal((await call('/api/export?table=widget_access')).status,400);
+ const second=(await call('/api/widget/access','POST',{})).data.token;
+ assert.equal((await call('/api/widget/snapshot','GET',undefined,token)).status,401);
+ assert.equal((await call('/api/widget/snapshot','GET',undefined,second)).status,200);
+ env.OWNER_TOKEN='z'.repeat(48);assert.equal((await call('/api/widget/snapshot','GET',undefined,second)).status,401);
+ await call('/api/widget/access','DELETE');assert.equal((await call('/api/widget/access')).data.configured,false);
+});

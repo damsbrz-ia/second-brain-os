@@ -1,0 +1,17 @@
+# V1.2 — Widgets iPhone
+Le site est une PWA : il ne peut pas installer une extension WidgetKit par lui-même. Utilise Scriptable (application gratuite; aucun achat intégré requis) pour un widget natif alimenté par l'API du site. Il ne faut ni Mac ni abonnement Apple Developer. Les interactions sont des liens cliquables (pas une galaxie WebGL manipulable sur l'écran d'accueil). L'URL ouvre le site dans le navigateur ou la PWA selon iOS ; la connexion normale reste nécessaire.
+
+## Installation
+1. Fusionner et attendre le déploiement Cloudflare et la migration D1 0015.
+2. Installer [Scriptable](https://apps.apple.com/fr/app/scriptable/id1405459188).
+3. Dans Second Brain OS > Paramètres > Widgets iPhone, afficher le script et le copier. Dans Scriptable, appuyer sur +, coller le script et le nommer Second Brain OS.
+4. Retourner aux paramètres, générer puis copier la clé widget. Ne jamais utiliser la clé propriétaire. Dans Scriptable, lancer le script, choisir Configurer / renouveler la clé et coller la clé. Elle est enregistrée par Keychain (pas dans le code).
+5. Sur l'écran d'accueil, maintenir une zone vide, Modifier > Ajouter un widget, choisir Scriptable et la taille. Maintenir le widget, Modifier le widget, choisir le script Second Brain OS, paramètre `dashboard` ou `galaxie`. Si disponible, choisir le réglage de toucher qui ouvre l'URL.
+6. Refaire pour un second widget. Le grand widget `dashboard` combine les chiffres et la carte. Les liens ouvrent les pages correspondantes (petite taille : lien unique). Retourner sur le site en cas de demande d'authentification.
+
+## Données, sécurité et limites
+- URL GET `/api/widget/snapshot`, Authorization Bearer dédiée `sbwg_…`, aucune permission REST/MCP ou partagée. Données agrégées: nombre de fiches, projets, tâches ouvertes, connaissances, skills, documents et rapports. Carte limitée à 240 fiches (priorité importance, puis identifiant), 360 relations confirmées. Un point par fiche, aucune particule fictive. Les points sont projetés en 2D et regroupés par type; aucun titre, identifiant permanent, note, date de rendez-vous ni contenu privé n'est transmis. L'étiquette indique si la carte est partielle (grand/moyen widget). La petite carte affiche seulement un aperçu.
+- Une seule clé active pour tous les widgets; remplacement ou révocation depuis le site. Hash du jeton lié à la clé propriétaire, rotation propriétaire invalide le jeton. Aucun export logique et aucun stockage dans GitHub. Le serveur ne renvoie le jeton qu'à la création. Sauvegardes D1 Time Travel peuvent restaurer un ancien état : renouveler la clé après restauration.
+- Actualisation souhaitée toutes les 20 minutes, iOS choisit le rythme (ni temps réel ni délai garanti). En cas d'erreur, état indisponible sur prochain rafraîchissement; iOS peut conserver un instantané précédent jusqu'à la prochaine actualisation, retirer le widget si nécessaire. Les chiffres visibles sur l'écran d'accueil peuvent être vus par une autre personne.
+- Aucun SDK facturé, aucune nouvelle connexion de compte, aucun service tiers recevant les données sauf l'application Scriptable qui fait la requête depuis l'iPhone. Ne transmettre aucune clé dans le paramètre widget ou le presse-papiers permanent ; après le collage, effacer le presse-papiers.
+- Test local de l'API et du script avec doubles des API Scriptable; appareil réel nécessaire pour vérifier la présentation, navigation, installation et rafraîchissement.

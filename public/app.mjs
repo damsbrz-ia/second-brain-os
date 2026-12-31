@@ -1,3 +1,4 @@
+import {renderWidget} from './widget-ui.mjs?v=1.2';
 import {renderPush} from './push-ui.mjs?v=1.1.1';
 import {COLORS,collectGalaxy,mountGalaxy} from './galaxy.mjs?v=2-motion';
 import {collectBackup,encryptBackup,decryptBackup,verifyBackup,MAX_BACKUP} from './backup.mjs';
@@ -401,7 +402,7 @@ async function load(append=false){
   const a=await request('automations');requestCurrent(run);
   const p=panel('Accès et sauvegarde','Clé conservée en mémoire uniquement. D1 Time Travel : historique automatique et restauration manuelle à un point des 7 derniers jours sur Free (backend production). La copie indépendante doit être téléchargée et conservée séparément.');
   if(isOwner){const security=await request('security-status');requestCurrent(run);renderBackup(p,security);}else p.append(make('p','Seule la clé propriétaire autorise un export complet.'));
-  if(isOwner){await renderPush(panel('Notifications iPhone','Rappels et rapports. Aucun titre ou contenu privé sur l’écran verrouillé.'),api,()=>run===sequence&&isOwner);requestCurrent(run);await renderTokenOptimizer(request,run);requestCurrent(run);await renderUsage(request,run);requestCurrent(run);}
+  if(isOwner){await renderWidget(panel('Widgets iPhone','Dashboard et galaxie sur l’écran d’accueil.'),api,()=>run===sequence&&isOwner);requestCurrent(run);await renderPush(panel('Notifications iPhone','Rappels et rapports. Aucun titre ou contenu privé sur l’écran verrouillé.'),api,()=>run===sequence&&isOwner);requestCurrent(run);await renderTokenOptimizer(request,run);requestCurrent(run);await renderUsage(request,run);requestCurrent(run);}
   const journal=panel('Automatisations','Maintenance horaire UTC · lots de '+a.batch_limit+' éléments. Les résultats sont partiels.');
   if(!a.runs.length)journal.append(make('p','Aucune exécution enregistrée.'));
   for(const entry of a.runs){journal.append(make('p',displayDate(entry.completed_at)+' · '+entry.scanned+' éléments analysés · '+entry.findings.length+' signalés · '+entry.repaired+' liens rétablis'));for(const f of entry.findings){const flags=[f.stale?'À relire (90 jours)':null,f.past_appointment?'Rendez-vous passé':null,f.duplicate?'Doublon potentiel':null,f.missing_link?'Lien explicite manquant':null,f.stale_suggestion?'Suggestion obsolète':null].filter(Boolean).join(' · ');journal.append(relatedButton(f.id,flags+' — '+types[f.type]));}}return status('');
@@ -679,7 +680,7 @@ function renderBackup(root,security){
 $('login-form').addEventListener('submit',async e=>{
  e.preventDefault();const submit=$('login-submit');if(submit.disabled)return;
  submit.disabled=true;$('login-error').textContent='';key=$('token').value;
- try{const r=await api('session');scope=r.scope;isOwner=r.owner===true;await refreshFolders();$('token').value='';$('login').hidden=true;$('app').hidden=false;$('folder-new').hidden=!writable();await go('home');}
+ try{const r=await api('session');scope=r.scope;isOwner=r.owner===true;await refreshFolders();$('token').value='';$('login').hidden=true;$('app').hidden=false;$('folder-new').hidden=!writable();const target=new URLSearchParams(globalThis.location?.search||'').get('view');await go(['home','galaxy','projects','tasks','knowledge','documents'].includes(target)?target:'home');}
  catch(e){key='';scope='';isOwner=false;$('login-error').textContent=e.message;}
  finally{submit.disabled=false;}
 });
