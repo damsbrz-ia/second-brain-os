@@ -28,3 +28,11 @@ Voir MCP_SETUP.md pour le déploiement V0.2, après création KV dédiée. Le fo
 
 ## Depuis V0.7 : sauvegarde
 Après déploiement incluant migration 0005, ouvrir Paramètres > Accès et sauvegarde en clé propriétaire ; saisir deux fois une phrase distincte de 16 caractères minimum, télécharger .sbbackup, contrôler sa présence dans Fichiers, puis Vérifier une sauvegarde avec cette phrase. Ne pas utiliser l'ancien export JSON en clair. Tester une phrase incorrecte : refus attendu. Ne jamais transmettre la phrase dans ChatGPT. Voir BACKUP.md pour sauvegarde et récupération isolée ; la restauration globale nécessite un terminal de confiance et autorisation explicite, pas de bouton iPhone fictif.
+
+## V1.1 — Notifications iPhone
+1. Ouvrir le site HTTPS dans Safari. Partager → Sur l'écran d'accueil → Ajouter (activer « Ouvrir comme app web » si proposé).
+2. Ouvrir l'icône Second Brain, se connecter avec la clé propriétaire, ouvrir Paramètres → Notifications iPhone.
+3. Appuyer sur Préparer les notifications, puis choisir les alertes et appuyer sur Autoriser les notifications. Autoriser la demande système iOS.
+4. Appuyer sur Envoyer un test. Le serveur indique uniquement l'acceptation par le service push. Vérifier la notification iOS, y compris avec l'application fermée.
+5. Pour supprimer un appareil, utiliser Désactiver cet appareil ou, dans Safari, Révoquer. Les réglages système iOS permettent aussi de retirer la permission.
+iOS 16.4 ou ultérieur ; aucune installation App Store. Aucun accès automatique aux apps, contacts, calendriers Apple ou autres conversations. Sources : https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/ et https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers.
