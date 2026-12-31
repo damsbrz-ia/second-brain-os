@@ -7,7 +7,7 @@ import worker from '../src/worker.mjs';
 // Not a rendering engine or Safari compatibility test.
 class E{
  constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.handlers={};this.style={setProperty:(k,v)=>this.style[k]=v};this.value='';this.textContent='';this.hidden=false;this.disabled=false;this.open=false;this.attrs={};this._classes=new Set();this.classList={toggle:(s,v)=>{const a=v??!this._classes.has(s);a?this._classes.add(s):this._classes.delete(s);return a},remove:s=>this._classes.delete(s)};}
- append(...nodes){this.children.push(...nodes)} replaceChildren(...nodes){this.children=nodes}
+ append(...nodes){this.children.push(...nodes)} prepend(...nodes){this.children.unshift(...nodes)} replaceChildren(...nodes){this.children=nodes}
  addEventListener(name,fn){this.handlers[name]=fn} setAttribute(k,v){this.attrs[k]=v} getAttribute(k){return this.attrs[k]??null} showModal(){this.open=true} close(){this.open=false}
  querySelectorAll(){return []} focus(){} closest(){return null} click(){}
  async fire(name){return (this.handlers[name]||this['on'+name])?.({preventDefault(){},target:this,key:''});}
@@ -50,10 +50,10 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  assert.deepEqual(bars.map(e=>e.children[0].textContent),['01/12','03/12']);
  assert.deepEqual(bars.map(e=>e.style['--level']),['0%','100%']);
  assert.equal(graph.children[2].children[1].children[0].children[0].children[0].textContent,'4');
- const metrics=ids.dashboard.children[0];assert.equal(metrics.className,'stats command-metrics');assert.equal(metrics.children.length,4);assert.equal(metrics.children[0].children[1].textContent,'4');
- const hero=ids.dashboard.children[1];assert.equal(hero.className,'galaxy-panel observatory-scene');
+ const metrics=ids.dashboard.children[1];assert.equal(metrics.className,'stats command-metrics');assert.equal(metrics.children.length,6);assert.equal(metrics.children[0].children[1].textContent,'4');
+ const hero=ids.dashboard.children[0];assert.equal(hero.className,'galaxy-panel observatory-scene');
  await until(()=>contains(hero,'4 fiche(s)'));
- assert.ok(find(hero,'✳ Galaxy 3D'));assert.ok(find(hero,'⌘ Neural'));assert.ok(find(hero,'Ouvrir la galaxie complète'));
+ assert.ok(find(hero,'✳ Galaxy 3D'));assert.ok(find(hero,'⌘ Neural'));assert.ok(find(hero,'Explorer la galaxie ↗'));
  assert.ok(contains(hero,'Rendu graphique indisponible'));assert.ok(contains(hero,'Fixture projet'));
  assert.ok(contains(graph.children[1],'Dernières fiches'));await until(()=>contains(graph.children[1],'Fixture projet'));
  const legend=graph.children[2].children[1].children[1];

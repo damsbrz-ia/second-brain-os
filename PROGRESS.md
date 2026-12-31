@@ -301,3 +301,9 @@ PWA installable, icône dédiée, Service Worker, notifications chiffrées, insc
 - Fond pleine surface adapté de la spirale à quatre bras de la maquette ; palette LARP, projection inclinée et halos attachés exclusivement aux points de la réponse authentifiée. Compteurs globaux du coffre superposés et liens vers les vues existantes conservés.
 - Aucun changement serveur, donnée, clé, migration, dépendance, dépense ou import. Mise à jour du script existant sur iPhone requise, sans renouvellement de clé. Rendu iPhone et production à confirmer après fusion.
 - Validation locale : 89/89 tests, dry-run Wrangler et OAuth/D1 réussis. PR uniquement ; aucune validation physique iPhone.
+
+## V1.3 — Optical LARP
+- Connaissance LARP et skills du coffre relus via MCP. Refonte visuelle commune à l'ensemble des écrans, galaxie prioritaire, six compteurs existants, navigation et surfaces analytiques reconfigurées, collaboration et formulaires cohérents.
+- Introduction procédurale optique en perspective, 4,2 s, aucune particule ni donnée privée avant connexion, sortie/réduction mouvement, plafond d'un mégapixel et 30 Hz.
+- Aucun changement de serveur, schéma, permissions, widget existant ou coût. Validation iPhone réelle après fusion.
+- 91/91 tests locaux, dry-run Wrangler et OAuth/D1 réussis. Test Chromium bloqué par absence de binaire ; rendu visuel réel à vérifier sur iPhone.

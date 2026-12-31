@@ -64,7 +64,9 @@ with sync_playwright() as pw:
             assert page.locator('.columns li:first-child div').bounding_box()['height']==0
         else:
             assert page.locator('.columns,.ring').count()==0
-        assert page.locator('.home-dashboard > .stats button').count()==3
+        assert page.locator('.home-dashboard > .stats button').count()==5
+        assert page.locator('.home-dashboard > .command-metrics .metric').count()==6
+        assert page.locator('.home-dashboard > section').first.get_attribute('class')=='galaxy-panel observatory-scene'
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path='/tmp/sb%d-%s.png'%(width,populated))
         if width<700:
