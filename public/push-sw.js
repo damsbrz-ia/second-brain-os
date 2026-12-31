@@ -5,7 +5,7 @@ self.addEventListener('push',event=>{
  let msg={};try{msg=event.data?.json()||{};}catch{}
  // Only generic, fixed-title notifications. Destination is always the authenticated application.
  const body=typeof msg.body==='string'?msg.body.slice(0,200):'Une notification est disponible.';
- event.waitUntil(self.registration.showNotification('Second Brain OS',{body,icon:'/icon.svg',tag:msg.tag==='sb-test'?'sb-test':'sb-update',data:{url:'/'}}));
+ event.waitUntil(self.registration.showNotification('Second Brain OS',{body,icon:'/apple-touch-icon.png',...(msg.tag==='sb-test'?{}:{tag:'sb-update'}),data:{url:'/'}}));
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
