@@ -1,3 +1,4 @@
+import {widgetManagement,widgetData} from './widget.mjs';
 import {pushRoute} from './push.mjs';
 import {agentOrchestrator,isAgentNode} from './agent-orchestrator.mjs';
 import {conceptQuery,qualityService} from './memory-quality.mjs';
@@ -32,8 +33,8 @@ const string=(x,max=255,required=false)=>{if(typeof x!=='string'||x.length>max||
 const id=x=>string(x,100,true);
 const decode=n=>n&&({...n,tags:JSON.parse(n.tags),metadata:JSON.parse(n.metadata),favorite:!!n.favorite});
 export function safeEqual(a,b){if(typeof a!=='string'||typeof b!=='string'||b.length<32||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
-export function validOwnerKey(k,env){return safeEqual(k,env.OWNER_TOKEN)&&!safeEqual(k,env.READ_TOKEN)&&!safeEqual(k,env.WRITE_TOKEN)&&!/^sb[im]_[a-f0-9]{64}$/.test(k);}
-function scope(req,env){const k=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];if(validOwnerKey(k,env))return 'write';if(safeEqual(k,env.OWNER_TOKEN)||safeEqual(k,env.READ_TOKEN)&&safeEqual(k,env.WRITE_TOKEN)||(/^sb[im]_[a-f0-9]{64}$/.test(k||'')&&(safeEqual(k,env.READ_TOKEN)||safeEqual(k,env.WRITE_TOKEN))))fail(403,'Clés non distinctes ou réservées');if(safeEqual(k,env.WRITE_TOKEN))return 'write';if(safeEqual(k,env.READ_TOKEN))return 'read';fail(401,'Authentification requise');}
+export function validOwnerKey(k,env){return safeEqual(k,env.OWNER_TOKEN)&&!safeEqual(k,env.READ_TOKEN)&&!safeEqual(k,env.WRITE_TOKEN)&&!/^sb[im]_[a-f0-9]{64}$/.test(k)&&!/^sbwg_/i.test(k);}
+function scope(req,env){const k=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];if(/^sbwg_/i.test(k||''))fail(401,'Clé réservée au widget');if(validOwnerKey(k,env))return 'write';if(safeEqual(k,env.OWNER_TOKEN)||safeEqual(k,env.READ_TOKEN)&&safeEqual(k,env.WRITE_TOKEN)||(/^sb[im]_[a-f0-9]{64}$/.test(k||'')&&(safeEqual(k,env.READ_TOKEN)||safeEqual(k,env.WRITE_TOKEN))))fail(403,'Clés non distinctes ou réservées');if(safeEqual(k,env.WRITE_TOKEN))return 'write';if(safeEqual(k,env.READ_TOKEN))return 'read';fail(401,'Authentification requise');}
 function owner(req,env){return validOwnerKey(req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1],env);}
 function requireOwner(req,env){if(!owner(req,env))fail(403,'Clé propriétaire requise');}
 async function backupManifest(env){const row=await first(env,'SELECT revision,'+BACKUP_TABLES.map(t=>'(SELECT count(*) FROM '+t+') AS '+t).join(',')+', (SELECT coalesce(sum(bytes),0) FROM document_files) AS document_bytes FROM backup_revision WHERE id=1');const {revision,document_bytes,...counts}=row;return {revision,document_bytes,counts,document_limit:20971520};}
@@ -317,6 +318,15 @@ export async function mcp(req,env,s,tools=toolset){
 async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method;if(!p.startsWith('/api/')&&p!=='/mcp'){const resp=await env.ASSETS.fetch(req);const h=new Headers(resp.headers);h.set('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','no-referrer');return new Response(resp.body,{status:resp.status,headers:h});}
  const origin=req.headers.get('Origin');if(origin&&origin!==u.origin)fail(403,'Origine non autorisée');
  if(p.startsWith('/api/shared/')){const k=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];const actor=owner(req,env)?shareOwner:await collaboratorKey(env,k);return shareRoute(req,env,actor,u,body,json);}
+ if(p==='/api/widget/snapshot'){
+  if(m!=='GET')fail(405,'Lecture uniquement');
+  const data=await widgetData(env,req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1],safeEqual);
+  if(!data)fail(401,'Clé widget invalide ou révoquée');
+  return json(data);
+ }
+ if(p==='/api/widget/access'){
+  requireOwner(req,env);const data=await widgetManagement(env,m);if(!data)fail(405,'Méthode non autorisée');return json(data);
+ }
  const s=scope(req,env);if(p==='/mcp')return mcp(req,env,s);if(m!=='GET')write(s);
  if(p==='/api/push'||p.startsWith('/api/push/')){requireOwner(req,env);const r=await pushRoute(env,p.slice(5),m,m==='GET'?null:await body(req,8192));return json(r.data,r.status);}
  const review=p.match(/^\/api\/nodes\/([^/]+)\/(review|versions\/([0-9]+))$/);if(review&&m==='GET')return json(review[2]==='review'?await memoryReview(env,review[1]):await memoryVersion(env,review[1],Number(review[3])));

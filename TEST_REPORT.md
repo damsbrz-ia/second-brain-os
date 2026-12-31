@@ -177,3 +177,8 @@ Après retrait des 9 200 particules, npm test a réussi (86/86), ainsi que npm r
 - Service sortant local contrôlé : ni réception iPhone physique ni disponibilité Apple en production ne sont vérifiées. Tester après déploiement.
 
 - Dry-run Wrangler et test intégral OAuth/D1 Miniflare : réussis.
+
+## V1.2 — Widgets iPhone
+- npm test : 89/89 (API désactivée initialement, ACL/propriétaire, jeton hashé, révocation, rotation, lecture seule, exclusion des titres/identifiants et corbeille, carte vide, limites 240 nœuds, compteur global, absence du jeton des exports, script widget sur doubles des API Scriptable pour dashboard/galaxie/grand combiné et données indisponibles).
+- npm run test:oauth : dry-run Wrangler et scénarios OAuth/D1 Miniflare réussis, avec migration 0015. Aucun appel de production. Les interfaces Scriptable sont simulées dans les tests de logique et ne valident pas leur rendu sur iOS.
+- À vérifier après déploiement : migration 0015, génération de clé, installation et aperçu Scriptable, liens vers les vues authentifiées, actualisation réelle sur écran d'accueil, révocation. Aucun coût déclenché.

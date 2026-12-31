@@ -290,3 +290,9 @@ PWA installable, icône dédiée, Service Worker, notifications chiffrées, insc
 - 87 tests unitaires réussis ; test workerd avec vrai fetch intercepté localement : 201, 403, 503 fournisseur, 307 non suivie et exception réseau. Réception Apple réelle à valider après fusion.
 
 - Dry-run Wrangler et OAuth/D1 local : réussis.
+
+## V1.2 — Widgets iPhone
+- API de lecture opt-in avec clé widget distincte, renouvelable/révocable, hash lié au propriétaire (migration 0015). Projection anonyme limitée à 240 nœuds réels et 360 liens confirmés, compteurs globaux. Aucune particule décorative, aucun titre ni contenu transmis.
+- Scriptable : mode dashboard ou galaxie et grand widget combiné. Liens vers les vues authentifiées, pas de WebGL sur l'écran d'accueil. Configuration via Paramètres. Aucun coût engagé, installation iPhone à effectuer par le propriétaire.
+
+- Validation locale : 89/89, dry-run Wrangler et OAuth/D1 réussis. Rendu et actualisation sur iPhone à vérifier.
