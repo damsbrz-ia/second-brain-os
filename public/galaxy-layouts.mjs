@@ -36,6 +36,7 @@ export function studioPositions(graph,mode,{hash,coordinates,focusId}){
  for(const [i,n] of nodes.entries()){
   const t=typeIndex(n),a=hash(n.id+'orbital')*TAU,g=n.project_id||(n.type==='project'?n.id:'type:'+n.type);let x,y,z;
   switch(mode){
+   case 'neural': {const j=groupIndex.get(g),angle=j*TAU/groupKeys.length,r=groupKeys.length===1?0:1,spread=n.type==='project'?0:.32*Math.sqrt(hash(n.id+'spread'));x=r*Math.cos(angle)+spread*Math.cos(a);y=.68*r*Math.sin(angle)+spread*Math.sin(a);z=.52*r*Math.sin(2*angle)+spread*(hash(n.id)-.5);break;}
    case 'sphere': {const u=1-2*(i+.5)/nodes.length,r=1.35,phi=i*Math.PI*(3-Math.sqrt(5));x=r*Math.sqrt(1-u*u)*Math.cos(phi);y=r*u;z=r*Math.sqrt(1-u*u)*Math.sin(phi);break;}
    case 'orbit': {const r=.32+t*.125,tilt=(t-4.5)*.11;x=r*Math.cos(a);y=r*Math.sin(a)*Math.sin(tilt);z=r*Math.sin(a)*Math.cos(tilt);break;}
    case 'matrix': {const j=typeRanks.get(n.id),total=types.get(t).length;x=(t-4.5)*.25;y=total===1?0:(j/(total-1)-.5)*2.3;z=(hash(n.id+'matrix')-.5)*.17;break;}
