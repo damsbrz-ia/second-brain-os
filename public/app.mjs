@@ -414,16 +414,17 @@ async function load(append=false){
   const total=countRows(data.counts);
   const metrics=make('div',undefined,'stats command-metrics');
   const relationValue=make('b','—');
-  const rows=[['Fiches',total,null],['Projets',countRows(data.counts,'project'),'projects'],['Relations confirmées',null,'relations'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks']];
+  const rows=[['Fiches',total,null],['Relations confirmées',null,'relations'],['Projets',countRows(data.counts,'project'),'projects'],['Tâches ouvertes',countRows(data.counts,'task')-countRows(data.counts,'task','done')-countRows(data.counts,'task','archived'),'tasks'],['Connaissances',countRows(data.counts,'knowledge'),'knowledge'],['Documents',countRows(data.counts,'document'),'documents']];
   for(const [label,val,id] of rows){
    const card=id?button('',()=>go(id),'metric'):make('div',undefined,'metric');
    card.append(make('small',label),val===null?relationValue:make('b',val.toLocaleString('fr-FR')), ...(val===null?[make('span','Liens chargés','metric-note')]:[]));metrics.append(card);
   }$('dashboard').append(metrics);
   const hero=make('section',undefined,'galaxy-panel observatory-scene');
+  const sceneHead=make('div',undefined,'hud-scene-title');sceneHead.append(make('h2','Cartographie de la mémoire'),make('span','Fiches et relations réelles'));hero.append(sceneHead);
   const scene=make('div',undefined,'studio-galaxy');
   scene.append(make('p','Chargement de la galaxie réelle…'));
-  hero.append(scene,button('Ouvrir la galaxie complète',()=>go('galaxy',{galaxyMode:'3d'})));
-  $('dashboard').append(hero);
+  hero.append(scene,button('Explorer la galaxie ↗',()=>go('galaxy',{galaxyMode:'3d'}),'primary hud-explore'));
+  $('dashboard').prepend(hero);
   homeRecent=insights(data.counts,request,run);
   try{
    const graph=await collectGalaxy(request,{maxNodes:300,maxEdges:600});requestCurrent(run);
@@ -432,7 +433,7 @@ async function load(append=false){
    scene.replaceChildren();
    galaxyCleanup=mountGalaxy(scene,graph,async id=>{if(view!=='home'||searching)return;const clicked=sequence;try{if(!confirmDiscard())return;const node=await api('nodes/'+id);requestCurrent(clicked);await openEditor(node)}catch(e){if(clicked===sequence)status(e.message)}},{initialView:'3d',studio:true,compact:true});
   }catch(e){requestCurrent(run);scene.replaceChildren(make('p','Galaxie indisponible. Ouvre la galaxie complète pour réessayer.'));}
-  const actions=make('div',undefined,'quick-actions');actions.append(quick('◉  Pilotage','pilot'),quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'),quick('↪  Workflows','workflow-engine'),quick('◉  Agents','agents'),quick('◎  Intelligence','intelligence'),quick('⌕  Recherche assistée','research'));$('dashboard').append(actions);
+  const actions=make('div',undefined,'quick-actions hud-shortcuts');actions.append(quick('◉  Pilotage','pilot'),quick('◈  Projets','projects'),quick('✳︎  Connaissances','knowledge'),quick('◷  Calendrier','calendar'),quick('★  Favoris','favorites'),quick('◉  Missions','missions'),quick('↪  Workflows','workflow-engine'),quick('◉  Agents','agents'),quick('◎  Intelligence','intelligence'),quick('⌕  Recherche assistée','research'));$('dashboard').append(actions);
   const projects=section('Projets récents');projects.className='panel command-projects';const tiles=make('div',undefined,'project-grid');for(const p of data.projects)tiles.append(projectCard(p));if(!data.projects.length)tiles.append(make('p','Aucun projet enregistré.'));projects.append(tiles);
   const agenda=section('Prochains rendez-vous');agenda.className='panel command-agenda';for(const a of data.upcoming)agenda.append(itemCard(a));if(!data.upcoming.length)agenda.append(make('p','Aucun rendez-vous à venir.'));
   if(isOwner){await renderUsage(request,run);requestCurrent(run);}

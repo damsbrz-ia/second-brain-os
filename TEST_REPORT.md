@@ -187,3 +187,8 @@ Après retrait des 9 200 particules, npm test a réussi (86/86), ainsi que npm r
 - npm test : 89/89 (dont les doubles Scriptable : fond image pour les deux modes et trois tailles, quatre halos/noyau concentriques par point réel, absence de points supplémentaires ou de liens à vide, positions bornées et reproductibles, compteurs globaux non remplacés par la taille de l'échantillon, indication partielle, credentials inchangés, état verrouillé sans image).
 - npm run test:oauth : dry-run Wrangler et parcours OAuth/D1 Miniflare réussis. Aucun déploiement ni requête vers le coffre de production pendant ces tests.
 - La vérification physique de la composition et des interactions sur iPhone reste nécessaire après fusion et remplacement du script Scriptable. L'image n'est pas une animation temps réel.
+
+## V1.3 — Optical LARP
+- npm test : 91/91. Tests du Worker et de l'interface DOM avec SQLite isolée, compteurs réels et navigation, édition et opérations existantes, neuf modes conservés, géométrie déterministe de l'intro et absence de particules, annulation et restauration des contrôles, réduction des mouvements et plafond de pixels.
+- npm run test:oauth : dry-run Wrangler et parcours OAuth/D1 Miniflare réussis. Aucun déploiement, accès de production ou dépense.
+- Test navigateur mis à jour pour les six cartes et la scène prioritaire : tentative bloquée avant ouverture, binaire Chromium absent. Aucun rendu visuel ou performance physique prétendument validé ; Safari/iPhone/PWA à vérifier après fusion.
