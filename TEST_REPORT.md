@@ -162,3 +162,6 @@ Le test OAuth local utilise Miniflare et le bundle Wrangler dry-run ; statut dé
 - Local — npm test, 86 tests réussis. Interpolation interrompue, caméra, géométries, graphe vide, pause, suspension hors écran, retour 2D et sélection. Harnais Canvas et appels WebGL instrumentés.
 - Compilation et liaison des trois programmes GLSL sur Mesa EGL / OpenGL ES 2 en local. npm run test:oauth réussi avec Miniflare et Wrangler en mode dry-run.
 - À vérifier après déploiement sur Safari iPhone — passer rapidement de Neural à Sphere puis Orbit, pincer, interrompre et reprendre, ouvrir une fiche, vérifier Matrix, Command Center, Timeline, Focus et Cinematic. Tester Réduire les animations. Aucun relevé de fluidité sur appareil physique.
+
+### Correctif du 31 décembre — Un point par fiche
+Après retrait des 9 200 particules, npm test a réussi (86/86), ainsi que npm run test:oauth en local. Vérification des identifiants uniques, des fiches sans identifiant écartées, du filtrage, du voisinage Focus, des positions à 0, 50 et 100 % de transition et de l’absence de points WebGL à vide. Le rendu WebGL revient au module antérieur à la PR 35. Pas de validation sur iPhone physique à ce stade.
