@@ -296,3 +296,8 @@ PWA installable, icône dédiée, Service Worker, notifications chiffrées, insc
 - Scriptable : mode dashboard ou galaxie et grand widget combiné. Liens vers les vues authentifiées, pas de WebGL sur l'écran d'accueil. Configuration via Paramètres. Aucun coût engagé, installation iPhone à effectuer par le propriétaire.
 
 - Validation locale : 89/89, dry-run Wrangler et OAuth/D1 réussis. Rendu et actualisation sur iPhone à vérifier.
+
+## V1.2.1 — Widget LARP
+- Fond pleine surface adapté de la spirale à quatre bras de la maquette ; palette LARP, projection inclinée et halos attachés exclusivement aux points de la réponse authentifiée. Compteurs globaux du coffre superposés et liens vers les vues existantes conservés.
+- Aucun changement serveur, donnée, clé, migration, dépendance, dépense ou import. Mise à jour du script existant sur iPhone requise, sans renouvellement de clé. Rendu iPhone et production à confirmer après fusion.
+- Validation locale : 89/89 tests, dry-run Wrangler et OAuth/D1 réussis. PR uniquement ; aucune validation physique iPhone.

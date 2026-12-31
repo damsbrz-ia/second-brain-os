@@ -182,3 +182,8 @@ Après retrait des 9 200 particules, npm test a réussi (86/86), ainsi que npm r
 - npm test : 89/89 (API désactivée initialement, ACL/propriétaire, jeton hashé, révocation, rotation, lecture seule, exclusion des titres/identifiants et corbeille, carte vide, limites 240 nœuds, compteur global, absence du jeton des exports, script widget sur doubles des API Scriptable pour dashboard/galaxie/grand combiné et données indisponibles).
 - npm run test:oauth : dry-run Wrangler et scénarios OAuth/D1 Miniflare réussis, avec migration 0015. Aucun appel de production. Les interfaces Scriptable sont simulées dans les tests de logique et ne valident pas leur rendu sur iOS.
 - À vérifier après déploiement : migration 0015, génération de clé, installation et aperçu Scriptable, liens vers les vues authentifiées, actualisation réelle sur écran d'accueil, révocation. Aucun coût déclenché.
+
+## V1.2.1 — Widget LARP
+- npm test : 89/89 (dont les doubles Scriptable : fond image pour les deux modes et trois tailles, quatre halos/noyau concentriques par point réel, absence de points supplémentaires ou de liens à vide, positions bornées et reproductibles, compteurs globaux non remplacés par la taille de l'échantillon, indication partielle, credentials inchangés, état verrouillé sans image).
+- npm run test:oauth : dry-run Wrangler et parcours OAuth/D1 Miniflare réussis. Aucun déploiement ni requête vers le coffre de production pendant ces tests.
+- La vérification physique de la composition et des interactions sur iPhone reste nécessaire après fusion et remplacement du script Scriptable. L'image n'est pas une animation temps réel.
