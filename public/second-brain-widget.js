@@ -1,8 +1,8 @@
-// Second Brain OS V1.2 — Scriptable on iPhone, no external libraries.
+// Second Brain OS V1.2.1 — Scriptable on iPhone, no external libraries.
 // Paste this into your own Scriptable script. Never paste the credential into the source.
 const BASE="https://second-brain-os.d-bidalliersou.workers.dev";
 const STORE="second-brain-widget-v1";
-const C={project:"#b9a2ff",knowledge:"#66e5e9",skill:"#f1da80",appointment:"#87d7a5",document:"#faad71",goal:"#f9a1d2",task:"#a6bfed",decision:"#f9be8c",report:"#c9a7f1",note:"#a8b2c9"};
+const C={project:"#ba8aff",knowledge:"#52edf2",skill:"#ffa661",document:"#87b3ff",report:"#eb94e6",task:"#9eebb8",note:"#ebebeb",appointment:"#ffcc70",decision:"#cca8ff",goal:"#b3ffa6"};
 const mode=String(args.widgetParameter||"dashboard").trim().toLowerCase();
 const family=config.widgetFamily||"medium";
 const small=family==="small",large=family==="large"||family==="extraLarge";
@@ -20,44 +20,71 @@ const errorWidget=(message)=>{
  widget.addSpacer(5);text(widget,message,11,"#bdc5d6");
  widget.url=url("home");
 };
-function figure(snapshot,width,height){
- const ctx=new DrawContext();ctx.size=new Size(width,height);ctx.opaque=false;ctx.respectScreenScale=true;
+// Adaptation of the LARP Studio spiral: only the authenticated snapshot supplies stars.
+function seed(p){
+ let h=2166136261;
+ for(const ch of [p.x,p.y,p.type,p.importance].join("|"))h=Math.imul(h^ch.charCodeAt(0),16777619);
+ return h>>>0;
+}
+function position(p,width,height){
+ let state=seed(p);
+ const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+ const tau=2*Math.PI,u=random(),arm=Math.floor(random()*4);
+ const phi=random()*tau,g=Math.sqrt(-2*Math.log(Math.max(.000001,random())))*Math.cos(phi);
+ const h=Math.sqrt(-2*Math.log(Math.max(.000001,random())))*Math.sin(phi);
+ const r=2.2*Math.pow(u,1.4),t=arm*tau/4+r*2.7+.23*g/(.65+r);
+ let x=r*Math.cos(t)+.10*g,y=.15*h*(1-r/3),z=r*Math.sin(t)+.10*h;
+ if(random()<1/12){x=.42*g;y=.32*h;z=.4*Math.cos(phi);}
+ const co=Math.cos(.36),si=Math.sin(.36),cp=Math.cos(.62),sp=Math.sin(.62);
+ const X=co*x+si*z,Z=-si*x+co*z,Y=cp*y-sp*Z,Z2=sp*y+cp*Z;
+ const scale=3/Math.max(1.7,5.1-Z2);
+ const clamp=(n,limit)=>Math.max(-limit,Math.min(limit,n));
+ return new Point(width*.5+clamp(X*scale/1.7,.94)*width*.46,height*.53+clamp(Y*scale/1.25,.94)*height*.40);
+}
+function galaxyBackground(snapshot,width,height){
+ const ctx=new DrawContext();ctx.size=new Size(width,height);ctx.opaque=true;ctx.respectScreenScale=true;
+ ctx.setFillColor(new Color("#03050d"));ctx.fillRect(new Rect(0,0,width,height));
  const points=snapshot.galaxy.points||[],links=snapshot.galaxy.links||[];
- const pos=p=>new Point(5+p.x/1000*(width-10),5+p.y/1000*(height-10));
- for(const edge of links){const a=points[edge[0]],b=points[edge[1]];if(!a||!b)continue;const path=new Path();path.move(pos(a));path.addLine(pos(b));ctx.addPath(path);ctx.setStrokeColor(new Color("#8391ce",.22));ctx.setLineWidth(.55);ctx.strokePath();}
- for(const p of points){const at=pos(p),r=1.1+Math.min(5,Math.max(1,p.importance||1))*.27;ctx.setFillColor(new Color(C[p.type]||"#a8b2c9",.22));ctx.fillEllipse(new Rect(at.x-r*2,at.y-r*2,r*4,r*4));ctx.setFillColor(new Color(C[p.type]||"#a8b2c9"));ctx.fillEllipse(new Rect(at.x-r,at.y-r,r*2,r*2));}
+ const positions=points.map(p=>position(p,width,height));
+ for(const edge of links){const a=positions[edge[0]],b=positions[edge[1]];if(!a||!b)continue;const path=new Path();path.move(a);path.addLine(b);ctx.addPath(path);ctx.setStrokeColor(new Color("#93a6ec",.23));ctx.setLineWidth(.48);ctx.strokePath();}
+ // Each halo is centered on its one real node; never generate background stars.
+ for(let i=0;i<points.length;i++){
+  const p=points[i],at=positions[i],color=C[p.type]||"#a8b2c9";
+  const r=(.65+Math.min(5,Math.max(1,p.importance||1))*.25)*(p.type==="project"?1.25:1);
+  for(const [factor,alpha] of [[5,.035],[3,.08],[1.8,.24],[1,.96]]){
+   const radius=r*factor;ctx.setFillColor(new Color(color,alpha));ctx.fillEllipse(new Rect(at.x-radius,at.y-radius,radius*2,radius*2));
+  }
+ }
  return ctx.getImage();
 }
 function metric(parent,value,label,link,color){
- const s=parent.addStack();s.layoutVertically();s.url=url(link);s.setPadding(6,7,6,7);s.backgroundColor=new Color("#202435");s.cornerRadius=9;
- text(s,value,20,color,true);text(s,label,10,"#bfc6dc");return s;
+ const s=parent.addStack();s.layoutVertically();s.url=url(link);s.setPadding(4,6,4,6);s.backgroundColor=new Color("#0b1020",.83);s.cornerRadius=9;
+ text(s,value==null?"—":value,small?17:20,color,true);text(s,label,9,"#dbe1f4");return s;
 }
 function draw(data){
  const c=data.counts,g=data.galaxy;
- widget.url=url(mode==="galaxie"||mode==="galaxy"?"galaxy":"home");
- const header=widget.addStack();header.centerAlignContent();text(header,"SECOND BRAIN",10,"#b9a7ff",true);header.addSpacer();
- if(!small)text(header,"OS",10,"#8a96b6");
- widget.addSpacer(6);
  const galaxyOnly=mode==="galaxie"||mode==="galaxy";
- if(!galaxyOnly){
-  text(widget,c.total+" fiches",small?20:22,"#f3f5ff",true);
-  widget.addSpacer(5);
-  const a=widget.addStack();a.spacing=6;
-  metric(a,c.projects,"Projets","projects",C.project);metric(a,c.open_tasks,"Tâches","tasks",C.task);
-  if(!small){metric(a,c.knowledge,"Savoir","knowledge",C.knowledge);metric(a,c.documents,"Docs","documents",C.document);}
- }
- if(galaxyOnly||large){
-  if(!galaxyOnly)widget.addSpacer(8);
-  const scene=widget.addStack();scene.layoutVertically();scene.url=url("galaxy");scene.centerAlignContent();
-  if(!small)text(scene,"GALAXIE • "+g.points.length+" / "+c.total,10,"#b9a7ff",true);
-  if(!g.points.length)text(scene,"Aucune fiche",12,"#bdc5d6");
-  else{const im=scene.addImage(figure(data,small?112:264,small?73:large?142:74));im.imageSize=new Size(small?112:264,small?73:large?142:74);}
-  if(!small&&g.partial)text(scene,"Vue partielle",9,"#bdc5d6");
- }
+ widget.url=url(galaxyOnly?"galaxy":"home");
+ widget.backgroundImage=galaxyBackground(data,small?158:338,large?354:158);
+ const header=widget.addStack();header.centerAlignContent();text(header,"SECOND BRAIN",10,"#d2c2ff",true);header.addSpacer();
+ if(!small)text(header,galaxyOnly?"GALAXIE":"DASHBOARD",9,"#c0c9df",true);
+ widget.addSpacer(3);
+ const headline=widget.addStack();headline.centerAlignContent();text(headline,c.total+" fiches",small?19:24,"#ffffff",true);headline.addSpacer();
+ if(g.partial)text(headline,g.points.length+"/"+c.total,9,"#d6dafa");
+ if(!g.points.length)text(widget,"Aucune fiche",11,"#dbe1f4");
  widget.addSpacer();
+ const a=widget.addStack();a.spacing=4;
+ metric(a,c.projects,"Projets","projects",C.project);
+ metric(a,c.open_tasks,"Tâches","tasks",C.task);
+ if(!small){metric(a,c.knowledge,"Savoir","knowledge",C.knowledge);metric(a,c.documents,"Docs","documents",C.document);}
+ if(large&&!galaxyOnly){
+  widget.addSpacer(4);const b=widget.addStack();b.spacing=4;
+  metric(b,c.skills,"Skills","skills",C.skill);metric(b,c.reports,"Rapports","reports",C.report);
+ }
+ widget.addSpacer(4);
  const footer=widget.addStack();footer.centerAlignContent();
  const f=new DateFormatter();f.dateFormat="HH:mm";f.locale="fr_FR";
- text(footer,"Maj "+f.string(new Date(data.updated_at)),9,"#a4acc4");
+ text(footer,"Maj "+f.string(new Date(data.updated_at)),9,"#d0d5e6");
  if(!small){footer.addSpacer();const link=text(footer,galaxyOnly?"Dashboard ›":"Galaxie ›",10,"#77dce8",true);link.url=url(galaxyOnly?"home":"galaxy");}
 }
 async function run(){

@@ -1,4 +1,4 @@
-import {renderWidget} from './widget-ui.mjs?v=1.2';
+import {renderWidget} from './widget-ui.mjs?v=1.2.1';
 import {renderPush} from './push-ui.mjs?v=1.1.1';
 import {COLORS,collectGalaxy,mountGalaxy} from './galaxy.mjs?v=2-motion';
 import {collectBackup,encryptBackup,decryptBackup,verifyBackup,MAX_BACKUP} from './backup.mjs';
@@ -680,7 +680,7 @@ function renderBackup(root,security){
 $('login-form').addEventListener('submit',async e=>{
  e.preventDefault();const submit=$('login-submit');if(submit.disabled)return;
  submit.disabled=true;$('login-error').textContent='';key=$('token').value;
- try{const r=await api('session');scope=r.scope;isOwner=r.owner===true;await refreshFolders();$('token').value='';$('login').hidden=true;$('app').hidden=false;$('folder-new').hidden=!writable();const target=new URLSearchParams(globalThis.location?.search||'').get('view');await go(['home','galaxy','projects','tasks','knowledge','documents'].includes(target)?target:'home');}
+ try{const r=await api('session');scope=r.scope;isOwner=r.owner===true;await refreshFolders();$('token').value='';$('login').hidden=true;$('app').hidden=false;$('folder-new').hidden=!writable();const target=new URLSearchParams(globalThis.location?.search||'').get('view');await go(['home','galaxy','projects','tasks','knowledge','documents','skills','reports'].includes(target)?target:'home');}
  catch(e){key='';scope='';isOwner=false;$('login-error').textContent=e.message;}
  finally{submit.disabled=false;}
 });
