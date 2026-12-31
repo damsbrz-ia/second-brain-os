@@ -74,3 +74,12 @@ body{background:var(--bg);color:var(--text)}
 .studio-mini-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:10px}
 .studio-mini-legend span:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;box-shadow:0 0 7px currentColor}
 @media(max-width:700px){.studio-gesture-hint{display:none}}
+/* All nine actual projections, visible without horizontal scrolling on a phone. */
+.studio-mode-strip{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;overflow:visible}
+.studio-mode-strip button{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2;padding:8px 5px}
+.studio-view-controls{display:flex;justify-content:flex-end;gap:6px}
+.studio-view-controls button{min-height:44px;min-width:44px;padding:7px 12px;font-size:12px}
+.studio-mini-legend{max-width:85%;gap:5px 9px;padding:5px 8px;background:#090a0d99;border-radius:8px}
+.studio-renderer .galaxy-stage[data-projection="matrix"] canvas,.studio-renderer .galaxy-stage[data-projection="timeline"] canvas{background:#080912}
+@media(max-width:1100px){.studio-mode-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.studio-renderer.galaxy-immersive .galaxy-stage{height:calc(100dvh - 220px)}.studio-mini-legend{max-width:100%;font-size:9px}}
