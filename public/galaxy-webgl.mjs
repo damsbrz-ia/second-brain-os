@@ -5,12 +5,13 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 uv; uniform vec2 resolution; uniform float time; uniform vec2 origin; uniform float zoom;
+varying vec2 uv; uniform vec2 resolution; uniform float time; uniform vec2 origin; uniform float zoom; uniform float gallery;
 float rand(vec2 p){vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+19.19);return fract((a.x+a.y)*a.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(rand(i),rand(i+vec2(1,0)),f.x),mix(rand(i+vec2(0,1)),rand(i+1.),f.x),f.y);}
 float fbm(vec2 p){return .52*noise(p)+.26*noise(p*2.03)+.13*noise(p*4.11)+.065*noise(p*8.21);}
 void main(){
  vec2 p=(uv-origin)*resolution/min(resolution.x,resolution.y);
+ if(gallery>.5){float glow=exp(-length(p)*2.6);gl_FragColor=vec4(vec3(.006,.009,.019)+glow*vec3(.029,.020,.048),1.);return;}
  vec2 q=vec2(.91*p.x+.41*p.y,-.41*p.x+.91*p.y);
  float r=length(p),angle=atan(q.y,q.x+.00001);
  float n=fbm(q*3.8+vec2(time*.006,0.)), filament=fbm(q*10.+n*3.);
@@ -32,10 +33,10 @@ void main(){
  gl_FragColor=vec4(1.-exp(-col*1.4),1.);
 
 }`;
-export const GRAPH_VERTEX=`attribute vec3 a_pos; attribute vec3 a_color; attribute float a_size; attribute float a_selected; attribute float a_phase;
-uniform vec3 target; uniform vec2 angles; uniform vec2 resolution; uniform float zoom; uniform float dpr;
+export const GRAPH_VERTEX=`attribute vec3 a_pos; attribute vec3 a_previous; attribute vec3 a_color; attribute float a_size; attribute float a_selected; attribute float a_phase;
+uniform vec3 target; uniform vec2 angles; uniform vec2 resolution; uniform float zoom; uniform float dpr; uniform float blend;
 varying vec3 color; varying float phase; varying float selected;
-void main(){vec3 p=a_pos-target;float co=cos(angles.x),si=sin(angles.x),ct=cos(angles.y),st=sin(angles.y);
+void main(){vec3 p=mix(a_previous,a_pos,blend)-target;float co=cos(angles.x),si=sin(angles.x),ct=cos(angles.y),st=sin(angles.y);
 float x=p.x*co-p.z*si,z=p.x*si+p.z*co,yy=p.y*ct-z*st,zz=p.y*st+z*ct;
 float depth=max(.25,3.+zz),scale=min(resolution.x,resolution.y)*.98*zoom/depth;
 gl_Position=vec4(2.*x*scale/resolution.x,-2.*yy*scale/resolution.y,0.,1.);
@@ -69,14 +70,14 @@ export function createWebGLRenderer(canvas){
   const uniform=(p,n)=>gl.getUniformLocation(p,n);
   const attr=(p,n,size,stride,offset,enabled)=>{const a=gl.getAttribLocation(p,n);if(a<0)return;gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,size,gl.FLOAT,false,stride,offset);enabled.push(a);};
   const disable=a=>a.forEach(x=>gl.disableVertexAttribArray(x));
-  return {dispose,setScene(geometry){for(const k of Object.keys(sets)){gl.bindBuffer(gl.ARRAY_BUFFER,sets[k]);gl.bufferData(gl.ARRAY_BUFFER,geometry[k],gl.STATIC_DRAW);counts[k]=geometry[k].length/9;}},
-   draw({camera,width,height,dpr,time,origin}){
+  return {dispose,setScene(geometry,previous=geometry){for(const k of Object.keys(sets)){const target=geometry[k],source=previous[k].length===target.length?previous[k]:target,packed=new Float32Array(target.length/9*12);for(let i=0,j=0;i<target.length;i+=9,j+=12){packed.set(target.subarray(i,i+9),j);packed.set(source.subarray(i,i+3),j+9);}gl.bindBuffer(gl.ARRAY_BUFFER,sets[k]);gl.bufferData(gl.ARRAY_BUFFER,packed,gl.STATIC_DRAW);counts[k]=target.length/9;}},
+   draw({camera,width,height,dpr,time,origin,blend=1,gallery=false}){
     gl.viewport(0,0,width,height);gl.disable(gl.BLEND);gl.useProgram(bg);gl.bindBuffer(gl.ARRAY_BUFFER,quad);const a=[];attr(bg,'a_quad',2,0,0,a);
-    gl.uniform2f(uniform(bg,'resolution'),width,height);gl.uniform2f(uniform(bg,'origin'),origin.x,origin.y);gl.uniform1f(uniform(bg,'time'),time);gl.uniform1f(uniform(bg,'zoom'),camera.zoom);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);disable(a);
+    gl.uniform2f(uniform(bg,'resolution'),width,height);gl.uniform2f(uniform(bg,'origin'),origin.x,origin.y);gl.uniform1f(uniform(bg,'time'),time);gl.uniform1f(uniform(bg,'zoom'),camera.zoom);gl.uniform1f(uniform(bg,'gallery'),Number(gallery));gl.drawArrays(gl.TRIANGLE_STRIP,0,4);disable(a);
     gl.enable(gl.BLEND);
     for(const k of ['confirmed','suggested','stars']){if(!counts[k])continue;const isStar=k==='stars',p=isStar?star:line,attrs=[];gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,sets[k]);
-     for(const [name,size,offset] of [['a_pos',3,0],['a_color',3,12],['a_size',1,24],['a_selected',1,28],['a_phase',1,32]])attr(p,name,size,36,offset,attrs);
-     const t=camera.target||{x:0,y:0,z:0};gl.uniform3f(uniform(p,'target'),t.x,t.y,t.z);gl.uniform2f(uniform(p,'angles'),camera.yaw,camera.pitch);gl.uniform2f(uniform(p,'resolution'),width,height);gl.uniform1f(uniform(p,'zoom'),camera.zoom);gl.uniform1f(uniform(p,'dpr'),dpr);gl.uniform1f(uniform(p,'time'),time);gl.uniform1f(uniform(p,'suggested'),Number(k==='suggested'));
+     for(const [name,size,offset] of [['a_pos',3,0],['a_color',3,12],['a_size',1,24],['a_selected',1,28],['a_phase',1,32],['a_previous',3,36]])attr(p,name,size,48,offset,attrs);
+     const t=camera.target||{x:0,y:0,z:0};gl.uniform3f(uniform(p,'target'),t.x,t.y,t.z);gl.uniform2f(uniform(p,'angles'),camera.yaw,camera.pitch);gl.uniform2f(uniform(p,'resolution'),width,height);gl.uniform1f(uniform(p,'zoom'),camera.zoom);gl.uniform1f(uniform(p,'blend'),blend);gl.uniform1f(uniform(p,'dpr'),dpr);gl.uniform1f(uniform(p,'time'),time);gl.uniform1f(uniform(p,'suggested'),Number(k==='suggested'));
      gl.blendFunc(gl.SRC_ALPHA,isStar?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(isStar?gl.POINTS:gl.LINES,0,counts[k]);disable(attrs);
     }
    }};
