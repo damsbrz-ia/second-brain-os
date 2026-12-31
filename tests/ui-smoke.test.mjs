@@ -26,7 +26,7 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  const knowledge=await create({type:'knowledge',title:'Fixture connaissance',content:'ancien texte'});
  await actualFetch('/api/nodes/'+knowledge.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:1,content:'nouveau texte'})});
  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');const ids=Object.fromEntries([...html.matchAll(/<([a-z]+)[^>]*\bid="([^"]+)"/g)].map(m=>[m[2],new E(m[1])]));
- const originals={document:globalThis.document,fetch:globalThis.fetch,confirm:globalThis.confirm};
+ const originals={document:globalThis.document,fetch:globalThis.fetch,confirm:globalThis.confirm,prompt:globalThis.prompt};
  globalThis.document={getElementById:id=>ids[id],createElement:t=>new E(t),createTextNode:text=>Object.assign(new E('#text'),{textContent:text})};
  globalThis.fetch=actualFetch;globalThis.confirm=()=>true;
  try{
@@ -140,6 +140,11 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  URL.createObjectURL=b=>{saved=b;return 'blob:local-test';};URL.revokeObjectURL=()=>{};globalThis.setTimeout=(fn,ms,...a)=>ms===30000?0:timer(fn,ms,...a);
  try{await find(panel,'Télécharger une sauvegarde chiffrée').fire('click');assert.ok(saved);assert.equal(passwords[0].value,'');const input=panel.children.find(e=>e.type==='file');input.files=[saved];passwords[2].value='phrase secrète locale de test';await find(panel,'Vérifier la sauvegarde').fire('click');assert.ok(contains(panel,'Intégrité vérifiée'));}finally{URL.createObjectURL=createUrl;URL.revokeObjectURL=revoke;globalThis.setTimeout=timer;}
  const know=find(ids.nav,'▰  Connaissances');assert.ok(know);await know.fire('click');await until(()=>contains(ids.items,'Fixture connaissance'));
+ assert.equal(ids.items.attrs['data-presentation'],'catalog');assert.equal(ids['catalog-switch'].hidden,false);
+ assert.ok(ids.items.children.some(e=>e.className==='item catalog-card'&&contains(e,'Fixture connaissance')));
+ assert.ok(contains(ids.items,'nouveau texte'));
+ await ids['catalog-list'].fire('click');assert.equal(ids.items.attrs['data-presentation'],'list');assert.equal(ids['catalog-list'].attrs['aria-pressed'],'true');
+ await ids['catalog-grid'].fire('click');assert.equal(ids.items.attrs['data-presentation'],'catalog');
  const twin=await create({type:'knowledge',title:'Fixture connaissance',content:'nouveau texte'});
  const item=ids.items.children.find(e=>contains(e,'Fixture connaissance'));await item.fire('click');await until(()=>contains(ids['memory-suggestions'],'Qualité et versions')&&!ids.save.disabled);
  const findVersion=root=>root.textContent?.startsWith('Version 1 ·')?root:(root.children||[]).map(findVersion).find(Boolean);
@@ -149,6 +154,10 @@ test('V0.5 client : connexion, accueil, fiche projet, tâches, formulaire, aper�
  assert.equal((await (await actualFetch('/api/nodes/'+twin.id)).json()).status,'active');
  const previous=findVersion(ids['memory-suggestions']);assert.ok(previous);await previous.fire('click');await until(()=>contains(ids['memory-suggestions'],'ancien texte'));
  await find(ids['memory-suggestions'],'Reprendre ce texte dans le brouillon').fire('click');assert.equal(ids.content.value,'ancien texte');assert.equal((await (await actualFetch('/api/nodes/'+knowledge.id)).json()).content,'nouveau texte');
+ globalThis.prompt=()=> 'Connaissances locales';
+ await find(ids.dashboard,'Renommer le dossier').fire('click');
+ await until(()=>ids['page-title'].textContent==='Connaissances locales');
+ assert.equal((await (await actualFetch('/api/folders')).json()).find(f=>f.id==='knowledge').name,'Connaissances locales');
  }finally{Object.assign(globalThis,originals);sql.close();}
 });
 
