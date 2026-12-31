@@ -80,11 +80,11 @@ test('V0.14 : cycle de rendu WebGL et libération des ressources',async()=>{
  const previous=new Map(nodes.map(n=>[n.id,{x:2,y:3,z:4}]));r.setScene(buildGeometry(graph,p,{}),buildGeometry(graph,previous,{}));
  assert.equal(uploads[1].length,24);assert.deepEqual(uploads[1].slice(9,12),[2,3,4]);
  r.draw({camera:{yaw:0,pitch:1,zoom:1},width:430,height:700,dpr:1,time:0,origin:{x:0,y:0},blend:.5,gallery:true});assert.ok(uniforms.some(([n,v])=>n==='blend'&&v===.5));assert.ok(uniforms.some(([n,v])=>n==='gallery'&&v===1));
- assert.deepEqual(calls,[[9,0,4],[11,0,2],[11,0,2],[10,0,2]]);r.setDust(new Float32Array([0,0,0,1,1,1,-1,0,0]));
- r.setScene(buildGeometry(graph,p,{}));
+ assert.deepEqual(calls,[[9,0,4],[11,0,2],[11,0,2],[10,0,2]]);r.setScene(buildGeometry({nodes:[],edges:[]},new Map(),{}));
+ calls.length=0;
  r.draw({camera:{yaw:0,pitch:1,zoom:1},width:430,height:700,dpr:1,time:0,origin:{x:0,y:0}});
- assert.deepEqual(calls.slice(-4),[[10,0,1],[11,0,2],[11,0,2],[10,0,2]]);
- r.dispose();assert.equal(deleted.length,14);
+ assert.deepEqual(calls,[[9,0,4]]);
+ r.dispose();assert.equal(deleted.length,13);
  assert.equal(createWebGLRenderer({getContext:()=>null}),null);
 });
 test('V0.15 : évolution de galaxie, fuseau Paris et liens actuels entre fiches retenues',async()=>{
@@ -145,32 +145,37 @@ test('LARP Studio : projections déterministes, vraies dates, voisinage et coffr
 });
 
 test('LARP Studio — interpolation continue, cadence et caméra',async()=>{
- const {easeMorph,cameraAt,dustBetween}=await import('../public/galaxy-motion.mjs');
+ const {easeMorph,cameraAt}=await import('../public/galaxy-motion.mjs');
  assert.deepEqual([-1,0,625,1250,1800].map(easeMorph),[0,0,.5,1,1]);
  const a={yaw:0,pitch:1,zoom:1,target:{x:1,y:2,z:3}},b={yaw:2,pitch:0,zoom:2,target:{x:0,y:0,z:0}};
  assert.deepEqual(cameraAt(a,b,.5),{yaw:1,pitch:.5,zoom:1.5,target:{x:.5,y:1,z:1.5}});
- const x=new Float32Array([1,0]),y=new Float32Array([0,1]);
- const mid=dustBetween(x,y,.5);
- assert.deepEqual(dustBetween(mid,x,0),mid);
- assert.deepEqual([...mid],[.5,.5]);
 });
 
-test('LARP Studio — champ optique isolé du graphe, aucune particule à vide',async()=>{
- const {particleField}=await import('../public/galaxy-motion.mjs');
- const {studioPositions,STUDIO_MODES}=await import('../public/galaxy-layouts.mjs');
+test('Chaque point représente une fiche unique, même en transition',async()=>{
+ const {studioPositions,STUDIO_MODES,blendPositions,focusGraph}=await import('../public/galaxy-layouts.mjs');
+ const {buildGeometry}=await import('../public/galaxy-webgl.mjs');
  const {hash}=await import('../public/galaxy.mjs');
- const field=particleField(),graph={nodes:[{id:'p',type:'project'},{id:'a',type:'note',project_id:'p'}],edges:[]};
- const signatures=new Set();
- for(const [mode] of STUDIO_MODES){
-  const pos=studioPositions(graph,mode,{hash,coordinates});
-  const dust=field(mode,graph.nodes,pos);
-  assert.equal(dust.length,9200*9);
-  assert.ok(dust.every(Number.isFinite));
-  assert.ok(dust[6]<0);
-  assert.equal(field(mode,[],new Map()).length,0);
-  signatures.add(dust.slice(0,30).join());
-  assert.equal(pos.size,2);
+ const p={id:'p',title:'P',type:'project'};
+ const data={nodes:[p,p,{id:'n',title:'N',type:'note'},{id:'a',title:'A',type:'skill'},{title:'Sans identifiant'}],edges:[{source_id:'p',target_id:'n',status:'confirmed'}]};
+ const all=visibleGraph(data);
+ assert.deepEqual(all.nodes.map(n=>n.id),['p','n','a']);
+ for(const graph of [all,visibleGraph(data,{type:'note'}),visibleGraph(data,{query:'aucun'})]){
+  let from=new Map();
+  for(const [mode] of STUDIO_MODES){
+   const scene=mode==='focus'?focusGraph(graph,'p'):graph;
+   const to=studioPositions(scene,mode,{hash,coordinates,focusId:'p'});
+   for(const t of [0,.5,1]){
+    const pos=blendPositions(from,to,t);
+    const geo=buildGeometry(scene,pos,{});
+    assert.equal(geo.stars.length,9*scene.nodes.length);
+    assert.equal(geo.confirmed.length,18*scene.edges.length);
+    assert.equal(geo.suggested.length,0);
+    scene.nodes.forEach(({id},i)=>{
+     const {x,y,z}=pos.get(id);
+     assert.deepEqual(geo.stars.slice(i*9,i*9+3),new Float32Array([x,y,z]));
+    });
+   }
+   from=to;
+  }
  }
- assert.equal(signatures.size,8);
- assert.equal(graph.edges.length,0);
 });
