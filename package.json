@@ -1,6 +1,6 @@
 {
   "name": "second-brain-os",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +11,7 @@
     "dev": "npx wrangler dev",
     "deploy": "npx wrangler deploy",
     "db:migrate": "npx wrangler d1 migrations apply second-brain-os-db --remote",
+    "test:push": "node scripts/test-push-runtime.mjs",
     "test:oauth": "wrangler deploy --dry-run --outdir .wrangler/oauth-test-bundle && node scripts/test-oauth-local.mjs .wrangler/oauth-test-bundle/index.js",
     "build:documents": "node scripts/build-doc-vendor.mjs"
   },

@@ -170,3 +170,10 @@ Après retrait des 9 200 particules, npm test a réussi (86/86), ainsi que npm r
 - npm test : 87/87 réussis. Vérification des droits propriétaire, VAPID vérifiée par Node crypto, déchiffrement indépendant AES-GCM/HKDF du payload Web Push, inscription idempotente, hôtes interdits, limitation du test, sélection de vrais rendez-vous et rapports, répétition Cron sans doublon et rotation de clé. Transport push simulé localement avec réponse HTTP 201 ; aucun envoi Apple réel.
 - npm run test:oauth : dry-run Wrangler et scénarios Miniflare OAuth/D1 réussis avec migration 0014.
 - À vérifier en production après fusion : migration, présence des deux Cron, installation iPhone, permission système, réception du test sur écran verrouillé, rappels, révocation, usage CPU/D1. Ne pas considérer la livraison iOS comme validée avant réception.
+
+## V1.1.1 — Correction du push 503
+- Reproduction workerd avant correction : TypeError « Invalid redirect value » ; aucun appel au service sortant. Le 503 générique de la V1.1 masquait cette exception.
+- Après remplacement par `redirect: "manual"`, le test runtime atteint le service de test et obtient HTTP 201. Vérification du corps binaire aes128gcm, de la non-redirection (307), des réponses 403/503 et de la distinction d'une exception réseau. `npm test` : 87/87. `npm run test:push` : réussi.
+- Service sortant local contrôlé : ni réception iPhone physique ni disponibilité Apple en production ne sont vérifiées. Tester après déploiement.
+
+- Dry-run Wrangler et test intégral OAuth/D1 Miniflare : réussis.

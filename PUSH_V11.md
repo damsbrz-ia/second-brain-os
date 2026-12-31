@@ -8,3 +8,11 @@
 - Dix événements maximum par appareil et cycle ; déduplication persistante sept jours, réservation avant envoi. Envoi au mieux (pas de garantie de réception, pas de réessai après une réponse ambiguë, retard Cron possible, expiration après cinq minutes). Les erreurs 404/410 suppriment l'abonnement. Aucun message si aucun événement réel. Aucun service externe facturé ajouté, aucun passage au plan payant ; vérifier usage D1/Workers dans Cloudflare, notamment CPU et volumes. 
 - Les rappels concernent les fiches du coffre privé uniquement, sans accès à Apple Calendar, aux autres apps ou aux anciens projets.
 - Protocole : https://www.rfc-editor.org/rfc/rfc8291.html et https://www.rfc-editor.org/rfc/rfc8292.html.
+
+## Correctif V1.1.1 — erreur 503
+
+Le runtime Workers configuré sans le drapeau `fetch_redirect_error` refuse `redirect: "error"`. La V1.1 masquait cette exception avant envoi en statut 503. Le correctif utilise `redirect: "manual"` et ne suit aucune redirection (3xx = échec). Les diagnostics distinguent un vrai HTTP 503 du fournisseur, une exception réseau et les erreurs de préparation cryptographique. Seuls les motifs Apple connus sont exposés, sans secret. Le test distant est prioritaire et expire après 15 minutes ; les rappels gardent 5 minutes. Aucun réessai automatique après un résultat ambigu.
+
+Après fusion : ouvrir la PWA depuis l'écran d'accueil, puis Paramètres > Notifications. Envoyer un test. Si nécessaire, tester l'affichage local puis utiliser Réparer l'inscription et autoriser à nouveau. L'acceptation HTTP n'est pas une preuve de réception. Ne révoquer que l'appareil concerné. Si échec, transmettre uniquement le code SB-PUSH affiché, jamais la clé propriétaire ni l'adresse d'abonnement.
+
+Test reproductible : `npm run test:push` (Miniflare/workerd, vrai fetch intercepté par un service local de test ; aucun appel Apple réel).

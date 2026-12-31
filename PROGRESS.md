@@ -283,3 +283,10 @@ réelle à vérifier après fusion. Pas de dépense.
 
 ## V1.1 — Intégration iPhone
 PWA installable, icône dédiée, Service Worker, notifications chiffrées, inscriptions et révocations propriétaire, rappel des rendez-vous et alertes de rapports sur Cron. Migration 0014. Pas de nouveau compte, pas de coût déclenché. Validation sur iPhone et production en attente.
+
+## V1.1.1 — Correction du push 503
+- Cause reproduite localement dans workerd : `redirect: "error"` est rejeté sans le drapeau de compatibilité correspondant. L'ancienne gestion des exceptions convertissait cette erreur interne en 503.
+- Transport corrigé avec redirection manuelle non suivie ; diagnostic par étape et statut fournisseur, test local iOS, réparation de l'inscription, test distant prioritaire (TTL 15 min). Aucun changement de données, schéma ou permissions.
+- 87 tests unitaires réussis ; test workerd avec vrai fetch intercepté localement : 201, 403, 503 fournisseur, 307 non suivie et exception réseau. Réception Apple réelle à valider après fusion.
+
+- Dry-run Wrangler et OAuth/D1 local : réussis.

@@ -885,7 +885,7 @@ test('V1.1 notifications : propriétaire, chiffrement RFC 8291, VAPID, Cron et r
  assert.equal(status.devices.length,1);assert.equal(status.devices[0].endpoint,undefined);assert.equal(status.encrypted_key,undefined);
  let messages=[];
  const fake=async(url,options)=>{
-  assert.equal(url,subscription.endpoint);assert.equal(options.redirect,'error');
+  assert.equal(url,subscription.endpoint);assert.equal(options.redirect,'manual');
   const body=Buffer.from(options.body),salt=body.subarray(0,16),pub=body.subarray(21,86);
   assert.equal(body.readUInt32BE(16),4096);assert.equal(body[20],65);
   const peer=await crypto.subtle.importKey('raw',pub,{name:'ECDH',namedCurve:'P-256'},false,[]);

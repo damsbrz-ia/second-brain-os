@@ -44,17 +44,42 @@ export async function vapidToken(endpoint,jwk,now=Date.now()){
  const key=await subtle.importKey('jwk',jwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
  return unsigned+'.'+b64(await subtle.sign({name:'ECDSA',hash:'SHA-256'},key,enc.encode(unsigned)));
 }
-async function send(env,c,d,message,fetcher=fetch){
- if(!allowedEndpoint(d.endpoint))return 400;
+// Keep protocol errors distinct from exceptions; never expose tokens, endpoints or raw errors.
+const PUSH_REASONS=new Set(['BadTtl','BadUrgency','BadWebPushRequest','BadWebPushTopic','VapidPkHashMismatch','IdleTimeout','BadAuthorizationHeader','BadJwtToken','BadVapidPublicKey','BadPath','MethodNotAllowed','PayloadTooLarge','TooManyRequests','InternalServerError','ServiceUnavailable','Shutdown']);
+async function rejectionReason(response){
  try{
-  const packed=unb64(c.encrypted_key),jwk=JSON.parse(new TextDecoder().decode(await subtle.decrypt({name:'AES-GCM',iv:packed.slice(0,12)},await wrapKey(env),packed.slice(12))));
-  const jwt=await vapidToken(d.endpoint,jwk);
-  const response=await fetcher(d.endpoint,{method:'POST',redirect:'error',headers:{Authorization:'vapid t='+jwt+', k='+c.public_key,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'300',Urgency:'normal'},body:await encryptPush(d,message),signal:AbortSignal.timeout(8000)});
-  const status=response.status;await response.body?.cancel();
-  if(status===404||status===410){await run(env,'DELETE FROM push_devices WHERE id=?',d.id);}
-  else await run(env,'UPDATE push_devices SET last_status=? WHERE id=?',status>=200&&status<300?'accepté par le service push':'Erreur HTTP '+status,d.id);
-  return status;
- }catch{await run(env,'UPDATE push_devices SET last_status=? WHERE id=?','Envoi non confirmé',d.id);return 503;}
+  // Apple returns a small JSON body. Bound the amount read even if the server misbehaves.
+  if(!response.body)return '';
+  const reader=response.body.getReader(),decoder=new TextDecoder();let text='',size=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2048)return '';text+=decoder.decode(value,{stream:true});}text+=decoder.decode();}
+  finally{try{await reader.cancel();}catch{}}
+  const reason=JSON.parse(text).reason;return PUSH_REASONS.has(reason)?reason:'';
+ }catch{return '';}
+}
+async function send(env,c,d,message,fetcher=fetch){
+ let result={accepted:false,status:null,code:'SB-PUSH-ENDPOINT',detail:'Adresse push invalide. Réinscris cet appareil.'};
+ let stage='KEY',timer;
+ if(allowedEndpoint(d.endpoint)){
+  try{
+   const packed=unb64(c.encrypted_key),jwk=JSON.parse(new TextDecoder().decode(await subtle.decrypt({name:'AES-GCM',iv:packed.slice(0,12)},await wrapKey(env),packed.slice(12))));
+   stage='VAPID';const jwt=await vapidToken(d.endpoint,jwk);
+   stage='ENCRYPT';const body=await encryptPush(d,message);
+   stage='NETWORK';const controller=new AbortController();timer=setTimeout(()=>controller.abort(),12000);
+   const response=await fetcher(d.endpoint,{method:'POST',redirect:'manual',headers:{Authorization:'vapid t='+jwt+', k='+c.public_key,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:message.tag==='sb-test'?'900':'300',Urgency:message.tag==='sb-test'?'high':'normal'},body,signal:controller.signal});
+   const status=response.status,accepted=status>=200&&status<300;
+   // A cleanup error must not turn a confirmed HTTP acceptance into a failed send.
+   const reason=accepted?'':await rejectionReason(response);
+   if(accepted){try{await response.body?.cancel();}catch{}}
+   result={accepted,status,code:'SB-PUSH-HTTP-'+status,detail:accepted?'Accepté par le service push (HTTP '+status+'). Réception iPhone à vérifier.':'Service push : HTTP '+status+(reason?' · '+reason:'')+(status===503?' · Service temporairement indisponible. Réessaie plus tard.':status===404||status===410?' · Inscription expirée. Réactive les notifications.':reason==='VapidPkHashMismatch'?' · Répare l’inscription.':'')};
+  }catch{
+   result={accepted:false,status:null,code:'SB-PUSH-'+stage,detail:stage==='NETWORK'?'Connexion au service push interrompue ; envoi non confirmé.':'Erreur interne lors de la préparation du push ('+stage+').'};
+  }finally{clearTimeout(timer);}
+ }
+ try{
+  if(result.status===404||result.status===410)await run(env,'DELETE FROM push_devices WHERE id=?',d.id);
+  else await run(env,'UPDATE push_devices SET last_status=? WHERE id=?',result.detail+' ['+result.code+']',d.id);
+ }catch{result.persistenceWarning=true;}
+ return result;
 }
 const error=(status,error)=>({status,data:{error}});
 const ok=data=>({status:200,data});
@@ -84,7 +109,7 @@ export async function pushRoute(env,path,method,input,fetcher=fetch){
   const now=Date.now(),claim=await run(env,'UPDATE push_devices SET last_test=? WHERE id=? AND last_test<?',now,id,now-60000);
   if(!claim.meta.changes)return error(429,'Attends une minute entre deux tests.');
   const result=await send(env,c,d,{title:'Second Brain OS',body:'Notification de test. Ouvre ton espace personnel.',tag:'sb-test'},fetcher);
-  return result>=200&&result<300?ok({accepted:true}):error(502,'Service push : envoi non accepté ('+result+').');
+  return result.accepted?ok(result):{status:502,data:{...result,error:result.detail+' ['+result.code+']'}};
  }
  return error(404,'Action inconnue');
 }
