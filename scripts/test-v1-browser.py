@@ -7,13 +7,16 @@ def respond(route):
     path = route.request.url.split('/api/')[1].split('?')[0]
     fixtures = {
         'session':dict(scope='write',owner=False),
-        'folders':[dict(id=str(n),name='Dossier '+str(n),parent_id=None) for n in range(32)],
+        'folders':[dict(id='knowledge',name='Connaissances',parent_id=None)]+[dict(id=str(n),name='Dossier '+str(n),parent_id=None) for n in range(32)],
         'nodes':[],
         'overview':dict(counts=[dict(type=t,status='active',total=i+1) for i,t in enumerate(
             ['project','task','document','knowledge','skill','note'])] if populated else [],projects=[],upcoming=[]),
         'memory-evolution':dict(rows=[dict(day=date(2026,12,i+1).isoformat(),node_count=n,partial=i==6)
             for i,n in reversed(list(enumerate([0,8,7,9,14,18,21])))] if populated else [])
     }
+    if path == 'nodes' and populated and parse_qs(urlsplit(route.request.url).query).get('folder_tree')==['knowledge']:
+        route.fulfill(json=[dict(id='fixture-note',title='Fixture connaissance',type='knowledge',status='active',content='Texte de test isolé',tags=['fixture'],updated_at='2026-12-30T12:00:00Z')])
+        return
     if path == 'galaxy':
         kind = parse_qs(urlsplit(route.request.url).query)['kind'][0]
         nodes = [dict(id=str(n),title='Fixture '+str(n),type='project' if n==0 else 'knowledge',importance=3,project_id='0' if n else None) for n in range(21)] if populated else []
@@ -64,6 +67,17 @@ with sync_playwright() as pw:
         page.locator('.home-dashboard > .stats button').nth(2).click()
         page.wait_for_selector('.home-dashboard',state='detached')
         assert page.inner_text('#page-title')=='Tâches'
+        if width<700:
+            page.click('#menu-btn')
+        page.locator('#nav button').filter(has_text='Connaissances').click()
+        page.wait_for_selector('#catalog-switch',state='visible')
+        assert page.locator('#items').get_attribute('data-presentation')=='catalog'
+        assert page.locator('.catalog-card').count()==int(populated)
+        page.click('#catalog-list')
+        assert page.locator('#items').get_attribute('data-presentation')=='list'
+        page.click('#catalog-grid')
+        assert page.locator('#items').get_attribute('data-presentation')=='catalog'
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.close()
         print(width,populated,'OK')
     assert not errors,errors
