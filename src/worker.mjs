@@ -1,3 +1,4 @@
+import {pushRoute} from './push.mjs';
 import {agentOrchestrator,isAgentNode} from './agent-orchestrator.mjs';
 import {conceptQuery,qualityService} from './memory-quality.mjs';
 import {PROFILES,policyFor,optimizerStatus,optimizerSettings,setOptimizerMode,compactNode,compactRelation,packRows,clip,jsonChars,revisionResponse,bytes,recordToolUsage} from './token-optimizer.mjs';
@@ -317,6 +318,7 @@ async function route(req,env){const u=new URL(req.url),p=u.pathname,m=req.method
  const origin=req.headers.get('Origin');if(origin&&origin!==u.origin)fail(403,'Origine non autorisée');
  if(p.startsWith('/api/shared/')){const k=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];const actor=owner(req,env)?shareOwner:await collaboratorKey(env,k);return shareRoute(req,env,actor,u,body,json);}
  const s=scope(req,env);if(p==='/mcp')return mcp(req,env,s);if(m!=='GET')write(s);
+ if(p==='/api/push'||p.startsWith('/api/push/')){requireOwner(req,env);const r=await pushRoute(env,p.slice(5),m,m==='GET'?null:await body(req,8192));return json(r.data,r.status);}
  const review=p.match(/^\/api\/nodes\/([^/]+)\/(review|versions\/([0-9]+))$/);if(review&&m==='GET')return json(review[2]==='review'?await memoryReview(env,review[1]):await memoryVersion(env,review[1],Number(review[3])));
  const readArgs=()=>Object.fromEntries([...u.searchParams].map(([k,v])=>[k,['limit','offset','section','revision'].includes(k)?(v.trim()?Number(v):NaN):v]));
  if(p==='/api/pilot'&&m==='GET'){const a=readArgs();for(const k of ['days','max_chars'])if(u.searchParams.has(k))a[k]=Number(u.searchParams.get(k));if(!validInput(a,{type:'object',properties:{days:pilotDays,mode:profileSchema,max_chars:budgetSchema,limit:{type:'integer',minimum:1,maximum:10}},additionalProperties:false}))fail(400,'Paramètres de pilotage invalides');return json(await pilotBriefing(env,a,await policyFor(env,a)));}

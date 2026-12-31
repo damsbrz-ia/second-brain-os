@@ -165,3 +165,8 @@ Le test OAuth local utilise Miniflare et le bundle Wrangler dry-run ; statut dé
 
 ### Correctif du 31 décembre — Un point par fiche
 Après retrait des 9 200 particules, npm test a réussi (86/86), ainsi que npm run test:oauth en local. Vérification des identifiants uniques, des fiches sans identifiant écartées, du filtrage, du voisinage Focus, des positions à 0, 50 et 100 % de transition et de l’absence de points WebGL à vide. Le rendu WebGL revient au module antérieur à la PR 35. Pas de validation sur iPhone physique à ce stade.
+
+## V1.1 — Notifications iPhone
+- npm test : 87/87 réussis. Vérification des droits propriétaire, VAPID vérifiée par Node crypto, déchiffrement indépendant AES-GCM/HKDF du payload Web Push, inscription idempotente, hôtes interdits, limitation du test, sélection de vrais rendez-vous et rapports, répétition Cron sans doublon et rotation de clé. Transport push simulé localement avec réponse HTTP 201 ; aucun envoi Apple réel.
+- npm run test:oauth : dry-run Wrangler et scénarios Miniflare OAuth/D1 réussis avec migration 0014.
+- À vérifier en production après fusion : migration, présence des deux Cron, installation iPhone, permission système, réception du test sur écran verrouillé, rappels, révocation, usage CPU/D1. Ne pas considérer la livraison iOS comme validée avant réception.

@@ -280,3 +280,6 @@ réelle à vérifier après fusion. Pas de dépense.
 - Adaptation des mouvements de la maquette à l’accueil et à la galaxie. Transition de 1,25 s entre projections 3D, caméra interpolée et reprise depuis la forme courante. Neural en volume et carte plane accessible séparément.
 - Suppression du champ décoratif sur Canvas et WebGL. Un point par identifiant de fiche visible. Les regroupements et la chronologie utilisent les fiches visibles. Aucun ajout aux données par le moteur graphique.
 - Animation automatique sauf préférence de réduction des mouvements. Pause, suspension hors champ et rendu Canvas allégé. Validation Safari physique et production à faire après fusion.
+
+## V1.1 — Intégration iPhone
+PWA installable, icône dédiée, Service Worker, notifications chiffrées, inscriptions et révocations propriétaire, rappel des rendez-vous et alertes de rapports sur Cron. Migration 0014. Pas de nouveau compte, pas de coût déclenché. Validation sur iPhone et production en attente.
