@@ -157,3 +157,8 @@ Le test OAuth local utilise Miniflare et le bundle Wrangler dry-run ; statut dé
 - npm run test:oauth : dry-run Wrangler et scénario local complet OAuth/D1 Miniflare réussis, aucune publication.
 - scripts/test-v1-browser.py : vérifications des neuf modes dans l'Observatoire à 320/390/1440 px, coffre vide et absence de débordements ; syntaxe Python validée. Exécution bloquée avant ouverture de page : exécutable Chromium absent de /usr/lib/chromium. Aucune validation visuelle CSS/WebGL ou mesure de fluidité sur iPhone.
 - Après fusion : ouvrir l'Observatoire puis Galaxie, parcourir les neuf modes, sélectionner une fiche dans Focus, vérifier dates et liens dans Timeline, lancer/pause Cinematic, zoom/pincement, Éco/HD, immersion et retour. Vérifier la lisibilité et la fluidité sur Safari. Aucun ajout de données réelles ou de fixtures en production.
+
+## 31 décembre 2026 — Animations de la galaxie
+- Local — npm test, 86 tests réussis. Interpolation interrompue, caméra, géométries, graphe vide, pause, suspension hors écran, retour 2D et sélection. Harnais Canvas et appels WebGL instrumentés.
+- Compilation et liaison des trois programmes GLSL sur Mesa EGL / OpenGL ES 2 en local. npm run test:oauth réussi avec Miniflare et Wrangler en mode dry-run.
+- À vérifier après déploiement sur Safari iPhone — passer rapidement de Neural à Sphere puis Orbit, pincer, interrompre et reprendre, ouvrir une fiche, vérifier Matrix, Command Center, Timeline, Focus et Cinematic. Tester Réduire les animations. Aucun relevé de fluidité sur appareil physique.
