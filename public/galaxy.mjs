@@ -1,4 +1,4 @@
-import {easeMorph,cameraAt,particleField,dustBetween} from './galaxy-motion.mjs?v=2-motion';
+import {easeMorph,cameraAt} from './galaxy-motion.mjs?v=2-motion';
 import {STUDIO_MODES,CYCLE_MODES,studioPositions,focusGraph,dateRange,blendPositions} from './galaxy-layouts.mjs?v=2-motion';
 import {neuralLayout,neuralPoint} from './neural-layout.mjs';
 import {buildGeometry,createWebGLRenderer,renderSize} from './galaxy-webgl.mjs?v=2-motion';
@@ -39,7 +39,9 @@ export async function collectGalaxy(request,{maxNodes=3000,maxEdges=6000}={}){
 const parisFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
 export function creationDay(value){const d=new Date(value);if(value==null||value===''||!Number.isFinite(d.getTime()))return '';const p=Object.fromEntries(parisFormatter.formatToParts(d).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
 export function visibleGraph(data,{type='',query='',suggestions=false,until='',since=''}={}){
- const q=query.trim().toLocaleLowerCase('fr'),nodes=data.nodes.filter(n=>(!type||n.type===type)&&(!q||n.title.toLocaleLowerCase('fr').includes(q))&&(!until||creationDay(n.created_at)&&creationDay(n.created_at)<=until)&&(!since||creationDay(n.created_at)>=since)),ids=new Set(nodes.map(n=>n.id));
+ const unique=new Map();
+ for(const n of data.nodes)if(n.id&&!unique.has(n.id))unique.set(n.id,n);
+ const q=query.trim().toLocaleLowerCase('fr'),nodes=[...unique.values()].filter(n=>(!type||n.type===type)&&(!q||n.title.toLocaleLowerCase('fr').includes(q))&&(!until||creationDay(n.created_at)&&creationDay(n.created_at)<=until)&&(!since||creationDay(n.created_at)>=since)),ids=new Set(nodes.map(n=>n.id));
  return {nodes,edges:data.edges.filter(e=>ids.has(e.source_id)&&ids.has(e.target_id)&&(e.status==='confirmed'||suggestions&&e.status==='suggested'))};
 }
 export function mountGalaxy(root,data,open,{newIds=[],initialView='neural',studio=false,compact=false}={}){
@@ -59,11 +61,11 @@ export function mountGalaxy(root,data,open,{newIds=[],initialView='neural',studi
  const gpu=el('canvas',undefined,'galaxy-canvas'),stage=el('div',undefined,'galaxy-stage'),mode=el('p',undefined,'galaxy-mode');
  let renderer=createWebGLRenderer(gpu),paused=!!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,immersive=false,flight=null,last=0,dirty=true,ratio=1,eco=true,arrivalStart=null,coast=null,sceneClock=0,clockLast=null;
  const added=new Set(newIds),zero={x:0,y:0,z:0};const reduced=!!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;let transition=null,blend=1,positions=new Map(),filtered={nodes:[],edges:[]};
- let onScreen=true,dust=null,makeField=null;
+ let onScreen=true;
  if(studio)camera.flat=false;
  function active(){return renderer&&!camera.flat?gpu:canvas;}
  const sceneTitle=el('strong'),sceneSubtitle=el('small');
- function sync(){if(studio){const meta=STUDIO_MODES.find(m=>m[0]===projection);sceneTitle.textContent=choice==='cinematic'?'Cinematic · '+meta[2]:meta[2];sceneSubtitle.textContent=meta[3];for(const [id,b] of modeButtons){const on=choice===id;b.className=on?'selected':'secondary';b.setAttribute('aria-pressed',String(on));}stage.setAttribute('data-projection',projection);}gpu.hidden=active()!==gpu;canvas.hidden=active()!==canvas;mode.textContent=(camera.flat?'Carte neuronale':(renderer?'WebGL':'Canvas')+' · '+STUDIO_MODES.find(m=>m[0]===projection)[2])+' · Étoiles sélectionnables = fiches. Poussière décorative.';canvas.className='galaxy-canvas'+(camera.flat?' neural-map':'');}
+ function sync(){if(studio){const meta=STUDIO_MODES.find(m=>m[0]===projection);sceneTitle.textContent=choice==='cinematic'?'Cinematic · '+meta[2]:meta[2];sceneSubtitle.textContent=meta[3];for(const [id,b] of modeButtons){const on=choice===id;b.className=on?'selected':'secondary';b.setAttribute('aria-pressed',String(on));}stage.setAttribute('data-projection',projection);}gpu.hidden=active()!==gpu;canvas.hidden=active()!==canvas;mode.textContent=(camera.flat?'Carte neuronale':(renderer?'WebGL':'Canvas')+' · '+STUDIO_MODES.find(m=>m[0]===projection)[2])+' · Chaque point correspond à une fiche réelle.';canvas.className='galaxy-canvas'+(camera.flat?' neural-map':'');}
  function upload(){if(renderer){const target=buildGeometry(scene,positions,COLORS,selected?.id,added);const previous=transition?buildGeometry(scene,transition.from,COLORS,selected?.id,added):target;renderer.setScene(target,previous);}}
  function motion(){return !paused&&(renderer||ctx)&&!doc.hidden&&((scene.nodes.length&&!camera.flat&&(studio||renderer))||choice==='cinematic');}
  function resetCamera(){
@@ -72,15 +74,9 @@ export function mountGalaxy(root,data,open,{newIds=[],initialView='neural',studi
  }
  function stopCamera(){if(transition)transition.camera=null;}
  function updateScene(animate=false,previousCamera=null){
-  const previousDust=transition&&dust?dustBetween(transition.dust,dust,blend):dust;
-  const before=transition?blendPositions(transition.from,positions,blend):positions;scene=projection==='focus'?focusGraph(filtered,selected?.id):filtered;positions=studioPositions(scene,projection,{hash,coordinates,focusId:selected?.id});transition=animate&&!reduced&&!camera.flat&&before.size&&scene.nodes.length?{from:blendPositions(before,positions,0),start:sceneClock,dust:previousDust,camera:previousCamera,end:{...camera}}:null;
+  const before=transition?blendPositions(transition.from,positions,blend):positions;scene=projection==='focus'?focusGraph(filtered,selected?.id):filtered;positions=studioPositions(scene,projection,{hash,coordinates,focusId:selected?.id});transition=animate&&!reduced&&!camera.flat&&before.size&&scene.nodes.length?{from:blendPositions(before,positions,0),start:sceneClock,camera:previousCamera,end:{...camera}}:null;
   if(transition?.camera)Object.assign(camera,previousCamera);
   blend=transition?0:1;
-  if(studio&&!camera.flat){
-   if(scene.nodes.length)makeField??=particleField();
-   dust=scene.nodes.length?makeField(projection,scene.nodes,positions):new Float32Array();
-   renderer?.setDust(dust,transition?.dust||dust);
-  }
   upload();counts.textContent=scene.nodes.length+' fiche(s) · '+scene.edges.length+' lien(s) visible(s) · '+data.nodes.length+' fiches chargées'+(data.partial?' · Chargement partiel (limites de sécurité)':'');
   if(projection==='focus')mode.textContent+=' '+(selected?'Voisinage de « '+selected.title+' ». Sélectionne une autre fiche dans la liste.':'Sélectionne une fiche dans la liste ou la scène pour centrer son voisinage.');
   if(projection==='timeline'){const r=dateRange(scene.nodes);mode.textContent+=' '+(r.min===null?'Aucune date connue.':creationDay(r.min)+' → '+creationDay(r.max)+' (Paris).')+(r.unknown?' '+r.unknown+' date(s) inconnue(s), à droite.':'')+' Liens actuels, pas une reconstruction du passé.';}
@@ -153,18 +149,6 @@ export function mountGalaxy(root,data,open,{newIds=[],initialView='neural',studi
   hit=points;
   if(renderer&&!camera.flat){const center=projectPoint(zero,camera,width,height);renderer.draw({camera,width:gpu.width,height:gpu.height,dpr:ratio,time:sceneClock/1000,blend,gallery:studio||projection!=='galaxy',origin:{x:2*center.x/width-1,y:1-2*center.y/height}});tick();return;}
   if(!ctx)return;
-  if(studio&&!camera.flat&&dust){
-   const co=Math.cos(camera.yaw),si=Math.sin(camera.yaw),ct=Math.cos(camera.pitch),st=Math.sin(camera.pitch),target=camera.target;
-   const src=transition?.dust?.length===dust.length?transition.dust:dust;
-   ctx.fillStyle='#babfff';ctx.globalAlpha=.38;
-   for(let j=0;j<dust.length;j+=eco?36:18){
-    const x=src[j]+(dust[j]-src[j])*blend-target.x,y=src[j+1]+(dust[j+1]-src[j+1])*blend-target.y,z=src[j+2]+(dust[j+2]-src[j+2])*blend-target.z;
-    const d=x*si+z*co,k=Math.min(width,height)*.98*camera.zoom/Math.max(.25,3+y*st+d*ct);
-    const size=-dust[j+6]*.67;
-    ctx.fillRect(width/2+(x*co-z*si)*k,height/2+(y*ct-d*st)*k,size,size);
-   }
-   ctx.globalAlpha=1;
-  }
   for(const kind of ['confirmed','suggested']){ctx.beginPath();ctx.strokeStyle=kind==='confirmed'?'rgba(188,174,238,.36)':'rgba(144,177,223,.56)';ctx.lineWidth=kind==='confirmed'?.8:1;ctx.setLineDash(kind==='confirmed'?[]:[3,5]);for(const e of scene.edges){if(e.status!==kind)continue;const a=projected.get(e.source_id),b=projected.get(e.target_id);if(a&&b){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}}ctx.stroke();}
   if(camera.flat&&selected){ctx.beginPath();ctx.setLineDash([]);ctx.strokeStyle='#e2d5a5';ctx.lineWidth=1.5;for(const e of scene.edges){if(e.status!=='confirmed'||(e.source_id!==selected.id&&e.target_id!==selected.id))continue;const a=projected.get(e.source_id),b=projected.get(e.target_id);if(a&&b){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}}ctx.stroke();}
   ctx.setLineDash([]);points.sort((a,b)=>b.depth-a.depth);for(const p of points){const color=COLORS[p.n.type]||'#fff';if(camera.flat&&scene.nodes.length>1200){ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}else {const radius=camera.flat?p.size*2.3:p.size;ctx.drawImage(sprite(color),p.x-radius,p.y-radius,radius*2,radius*2);}if(selected?.id===p.n.id){ctx.beginPath();ctx.arc(p.x,p.y,p.size+3,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle='#fff';ctx.font='12px system-ui';ctx.fillText(p.n.title.slice(0,42),Math.max(5,Math.min(width-130,p.x+8)),Math.max(18,p.y-12));}}
