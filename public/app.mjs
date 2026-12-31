@@ -1,4 +1,4 @@
-import {COLORS,collectGalaxy,mountGalaxy} from './galaxy.mjs?v=1-studio-modes';
+import {COLORS,collectGalaxy,mountGalaxy} from './galaxy.mjs?v=2-motion';
 import {collectBackup,encryptBackup,decryptBackup,verifyBackup,MAX_BACKUP} from './backup.mjs';
 import {parisLocal,parisCandidates,localToIso,monthGrid,monthBounds,coversDay,statuses,projectFolders,statusFolder,countRows,markdownBlocks,inlineTokens} from './ui-logic.mjs';
 const $=id=>document.getElementById(id);
