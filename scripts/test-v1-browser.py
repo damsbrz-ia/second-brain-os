@@ -19,7 +19,7 @@ def respond(route):
         return
     if path == 'galaxy':
         kind = parse_qs(urlsplit(route.request.url).query)['kind'][0]
-        nodes = [dict(id=str(n),title='Fixture '+str(n),type='project' if n==0 else 'knowledge',importance=3,project_id='0' if n else None) for n in range(21)] if populated else []
+        nodes = [dict(id=str(n),title='Fixture '+str(n),type='project' if n==0 else 'knowledge',importance=3,project_id='0' if n else None,created_at='2026-12-%02dT12:00Z'%(n+1)) for n in range(21)] if populated else []
         edges = [dict(id=str(n),source_id='0',target_id=str(n),status='confirmed',type='fixture') for n in range(1,len(nodes))]
         route.fulfill(json=dict(kind=kind,revision='r-fixture',rows=nodes if kind=='nodes' else edges,next=None))
         return
@@ -45,6 +45,14 @@ with sync_playwright() as pw:
         assert page.locator('.studio-mode-strip button').nth(1).get_attribute('aria-pressed')=='true'
         page.get_by_role('button',name='✳ Galaxy 3D',exact=True).click()
         assert page.locator('.studio-mode-strip button').first.get_attribute('aria-pressed')=='true'
+        assert page.locator('.studio-mode-strip button').count()==9
+        for mode in ['sphere','orbit','matrix','command','timeline','focus','cinematic']:
+            b=page.locator('.studio-mode-strip button[data-mode="'+mode+'"]')
+            b.click()
+            assert b.get_attribute('aria-pressed')=='true'
+            assert page.locator('.observatory-scene .galaxy-stage').get_attribute('data-projection')==('galaxy' if mode=='cinematic' else mode)
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.locator('.studio-mode-strip button[data-mode="galaxy"]').click()
         page.get_by_role('button',name='Immersion',exact=True).click()
         assert page.locator('.galaxy-immersive').is_visible()
         page.get_by_role('button',name='Quitter l’immersion',exact=True).click()
