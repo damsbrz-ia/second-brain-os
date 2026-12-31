@@ -33,14 +33,20 @@ test('Galaxie : harnais Canvas, dessin, boutons et ouverture de fiche',async()=>
  find(root,'Alpha · Projets').handlers.click();tick();find(root,'Ouvrir la fiche').handlers.click();assert.equal(opened,'a');
  cleanup();assert.equal(frames.size,0);
  const second=new E('div');const stop=mountGalaxy(second,{nodes,edges:[],partial:false},()=>{},{initialView:'3d'});assert.ok(find(second,'Carte neuronale'));tick();stop();assert.equal(frames.size,0);
+ let viewChange;
+ win.IntersectionObserver=class{constructor(fn){viewChange=fn}observe(){}disconnect(){}};
  const studio=new E('div');const stopStudio=mountGalaxy(studio,{nodes:[...nodes,{id:'c',title:'Gamma',type:'note',importance:1}],edges:[{source_id:'a',target_id:'b',status:'confirmed',type:'fixture'}],partial:true},id=>opened=id,{initialView:'3d',studio:true,compact:true});
- assert.equal(find(studio,'✳ Galaxy 3D').attrs['aria-pressed'],'true');assert.ok(find(studio,'Animer'));tick();
+ assert.equal(find(studio,'✳ Galaxy 3D').attrs['aria-pressed'],'true');assert.ok(find(studio,'Pause'));tick();
  find(studio,'⌘ Neural').handlers.click();tick();assert.equal(find(studio,'⌘ Neural').attrs['aria-pressed'],'true');
  for(const label of ['◉ Sphere','◎ Orbit','▦ Matrix','◈ Command Center','≋ Timeline','⊙ Focus']){
   const b=find(studio,label);assert.ok(b);b.handlers.click();tick();assert.equal(b.attrs['aria-pressed'],'true');}
  find(studio,'Alpha · Projets').handlers.click();tick();
  const count=studio.children.find(x=>x.className==='galaxy-count');assert.match(count.textContent,/2 fiche\(s\).*1 lien.*3 fiches chargées/);
  assert.ok(find(studio,'Gamma · Notes'));find(studio,'Gamma · Notes').handlers.click();tick();assert.match(count.textContent,/1 fiche\(s\).*0 lien/);
+ viewChange([{isIntersecting:false}]);assert.equal(frames.size,0);
+ viewChange([{isIntersecting:true}]);assert.equal(frames.size,1);
+ find(studio,'Carte neuronale').handlers.click();tick();assert.ok(find(studio,'Vue 3D'));
+ find(studio,'Vue 3D').handlers.click();tick();
  const cinematic=find(studio,'▷ Cinematic');cinematic.handlers.click();assert.equal(cinematic.attrs['aria-pressed'],'true');
  const stage=studio.children.find(x=>x.className==='galaxy-stage');assert.equal(stage.attrs['data-projection'],'galaxy');
  for(let i=1;i<=70;i++)tick(i*100);assert.equal(stage.attrs['data-projection'],'neural');
@@ -74,7 +80,11 @@ test('V0.14 : cycle de rendu WebGL et libération des ressources',async()=>{
  const previous=new Map(nodes.map(n=>[n.id,{x:2,y:3,z:4}]));r.setScene(buildGeometry(graph,p,{}),buildGeometry(graph,previous,{}));
  assert.equal(uploads[1].length,24);assert.deepEqual(uploads[1].slice(9,12),[2,3,4]);
  r.draw({camera:{yaw:0,pitch:1,zoom:1},width:430,height:700,dpr:1,time:0,origin:{x:0,y:0},blend:.5,gallery:true});assert.ok(uniforms.some(([n,v])=>n==='blend'&&v===.5));assert.ok(uniforms.some(([n,v])=>n==='gallery'&&v===1));
- assert.deepEqual(calls,[[9,0,4],[11,0,2],[11,0,2],[10,0,2]]);r.dispose();assert.equal(deleted.length,13);
+ assert.deepEqual(calls,[[9,0,4],[11,0,2],[11,0,2],[10,0,2]]);r.setDust(new Float32Array([0,0,0,1,1,1,-1,0,0]));
+ r.setScene(buildGeometry(graph,p,{}));
+ r.draw({camera:{yaw:0,pitch:1,zoom:1},width:430,height:700,dpr:1,time:0,origin:{x:0,y:0}});
+ assert.deepEqual(calls.slice(-4),[[10,0,1],[11,0,2],[11,0,2],[10,0,2]]);
+ r.dispose();assert.equal(deleted.length,14);
  assert.equal(createWebGLRenderer({getContext:()=>null}),null);
 });
 test('V0.15 : évolution de galaxie, fuseau Paris et liens actuels entre fiches retenues',async()=>{
@@ -132,4 +142,35 @@ test('LARP Studio : projections déterministes, vraies dates, voisinage et coffr
  const focused=focusGraph(visibleGraph(graph),'p');assert.deepEqual(focused.nodes.map(n=>n.id),['p','a']);assert.equal(focused.edges.length,1);assert.deepEqual(studioPositions(focused,'focus',options).get('p'),{x:0,y:0,z:0});
  assert.equal(focusGraph(visibleGraph(graph,{suggestions:true}),'p').nodes.length,3);
  const a=new Map([['p',{x:0,y:2,z:4}]]),b=new Map([['p',{x:2,y:4,z:6}],['a',{x:1,y:1,z:1}]]);assert.deepEqual(blendPositions(a,b,.5).get('p'),{x:1,y:3,z:5});assert.deepEqual(blendPositions(a,b,0).get('a'),b.get('a'));
+});
+
+test('LARP Studio — interpolation continue, cadence et caméra',async()=>{
+ const {easeMorph,cameraAt,dustBetween}=await import('../public/galaxy-motion.mjs');
+ assert.deepEqual([-1,0,625,1250,1800].map(easeMorph),[0,0,.5,1,1]);
+ const a={yaw:0,pitch:1,zoom:1,target:{x:1,y:2,z:3}},b={yaw:2,pitch:0,zoom:2,target:{x:0,y:0,z:0}};
+ assert.deepEqual(cameraAt(a,b,.5),{yaw:1,pitch:.5,zoom:1.5,target:{x:.5,y:1,z:1.5}});
+ const x=new Float32Array([1,0]),y=new Float32Array([0,1]);
+ const mid=dustBetween(x,y,.5);
+ assert.deepEqual(dustBetween(mid,x,0),mid);
+ assert.deepEqual([...mid],[.5,.5]);
+});
+
+test('LARP Studio — champ optique isolé du graphe, aucune particule à vide',async()=>{
+ const {particleField}=await import('../public/galaxy-motion.mjs');
+ const {studioPositions,STUDIO_MODES}=await import('../public/galaxy-layouts.mjs');
+ const {hash}=await import('../public/galaxy.mjs');
+ const field=particleField(),graph={nodes:[{id:'p',type:'project'},{id:'a',type:'note',project_id:'p'}],edges:[]};
+ const signatures=new Set();
+ for(const [mode] of STUDIO_MODES){
+  const pos=studioPositions(graph,mode,{hash,coordinates});
+  const dust=field(mode,graph.nodes,pos);
+  assert.equal(dust.length,9200*9);
+  assert.ok(dust.every(Number.isFinite));
+  assert.ok(dust[6]<0);
+  assert.equal(field(mode,[],new Map()).length,0);
+  signatures.add(dust.slice(0,30).join());
+  assert.equal(pos.size,2);
+ }
+ assert.equal(signatures.size,8);
+ assert.equal(graph.edges.length,0);
 });
