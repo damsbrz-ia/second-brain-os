@@ -307,3 +307,7 @@ PWA installable, icône dédiée, Service Worker, notifications chiffrées, insc
 - Introduction procédurale optique en perspective, 4,2 s, aucune particule ni donnée privée avant connexion, sortie/réduction mouvement, plafond d'un mégapixel et 30 Hz.
 - Aucun changement de serveur, schéma, permissions, widget existant ou coût. Validation iPhone réelle après fusion.
 - 91/91 tests locaux, dry-run Wrangler et OAuth/D1 réussis. Test Chromium bloqué par absence de binaire ; rendu visuel réel à vérifier sur iPhone.
+
+## V1.4 — Capture LARP
+- Mode Capture dans les deux studios, trois formats, gestes, pause et export PNG local. Titres et légendes masqués, aucun nouveau point. Aucun changement de données, serveur, droits, dépendances ou facturation.
+- Tests locaux et limites dans TEST_REPORT.md. Fusion, déploiement et recette Safari restent à confirmer.

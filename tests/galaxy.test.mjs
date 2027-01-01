@@ -179,3 +179,46 @@ test('Chaque point représente une fiche unique, même en transition',async()=>{
   }
  }
 });
+
+test('V1.4 · capture sans titres, cadrage, gestes, export et fermeture',async()=>{
+ const {mountGalaxy}=await import('../public/galaxy.mjs');
+ let frame,labels=[],downloads=0,opens=0;
+ const ctx=new Proxy({fillText(t){labels.push(t)},measureText(){return {width:50}},
+  createRadialGradient(){return {addColorStop(){}}}},{get:(obj,key)=>obj[key]??(()=>{})});
+ const win={performance:{now:()=>100},requestAnimationFrame(fn){frame=fn;return 1},
+  cancelAnimationFrame(){frame=null},addEventListener(){},removeEventListener(){},matchMedia:()=>({matches:true})};
+ class Element{
+  constructor(tag){Object.assign(this,{tag,children:[],handlers:{},style:{},value:'',className:'',ownerDocument:doc})}
+  remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this)}
+  append(...items){for(const x of items){x.remove();x.parent=this;this.children.push(x)}}
+  insertBefore(x,b){x.remove();x.parent=this;this.children.splice(this.children.indexOf(b),0,x)}
+  replaceChildren(...items){this.children=[];this.append(...items)}
+  setAttribute(k,v){this[k]=v}
+  addEventListener(k,f){this.handlers[k]=f}
+  getBoundingClientRect(){return {width:390,height:600,left:0,top:0}}
+  getContext(type){return type==='2d'?ctx:null}
+  showModal(){this.open=true}
+  close(){this.open=false}
+  click(){if(this.tag==='a'){assert.match(this.download,/^galaxie-\d+\.png$/);downloads++}else this.handlers.click()}
+  toDataURL(type){assert.equal(type,'image/png');return 'data:image/png;base64,fixture'}
+  find(key){return [this.tag,this.className,this.textContent].includes(key)?this:this.children.map(x=>x.find(key)).find(Boolean)}
+ }
+ const doc={defaultView:win,createElement:t=>new Element(t)},root=new Element('div');
+ const stop=mountGalaxy(root,{nodes:[{id:'a',title:'Alpha',type:'project',importance:3}],edges:[]},()=>opens++,{studio:true});
+ root.find('Carte neuronale').click();root.find('Alpha · Projets').click();frame(0);
+ assert.ok(labels.includes('Alpha'));labels=[];
+ root.find('Capture').click();frame(20);
+ const dialog=root.find('dialog'),bar=dialog.find('capture-bar'),canvas=dialog.find('canvas');
+ assert.equal(dialog.open,true);assert.deepEqual(labels,[]);
+ const format=bar.find('select');format.value='portrait';format.handlers.change();
+ assert.equal(dialog['data-format'],'portrait');
+ const event={pointerId:1,clientX:195,clientY:300,timeStamp:50,type:'pointerup'};
+ canvas.handlers.pointerdown(event);canvas.handlers.pointerup(event);assert.equal(bar.hidden,true);
+ canvas.handlers.pointerdown(event);canvas.handlers.pointermove({...event,clientX:240});canvas.handlers.pointerup(event);
+ assert.equal(bar.hidden,true);assert.equal(opens,0);
+ canvas.handlers.pointerdown(event);canvas.handlers.pointerup(event);assert.equal(bar.hidden,false);
+ bar.find('PNG').click();assert.equal(downloads,1);assert.deepEqual(labels,[]);
+ dialog.handlers.cancel({preventDefault(){}});assert.equal(dialog.open,false);
+ frame(120);assert.ok(labels.includes('Alpha'));assert.equal(root.find('galaxy-stage').parent,root);
+ root.find('Capture').click();stop();assert.equal(dialog.open,false);assert.equal(frame,null);
+});

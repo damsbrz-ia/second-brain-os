@@ -1,4 +1,4 @@
-# Second Brain OS · V1.0
+# Second Brain OS · V1.4
 
 Nouvelle application personnelle indépendante, sans données de démonstration ni ancien projet. Interface bleu nuit, violette et cyan, mobile-first, dossiers et sous-dossiers, édition Markdown (source), API REST et serveur MCP OAuth 2.1 avec bibliothèque officielle Cloudflare.
 
@@ -68,3 +68,8 @@ Profils réutilisables, attribution explicite par catégorie, dépendances, miss
 Les compteurs et l’anneau utilisent les fiches hors corbeille de /api/overview. Les tâches ouvertes excluent les tâches terminées et archivées. Le graphique présente jusqu’à sept relevés disponibles de /api/memory-evolution, en heure de Paris. Les relevés partiels sont signalés par ≥. Un relevé peut différer du total actuel. La sphère sur le raccourci Galaxie est décorative. Ouvre la galaxie pour parcourir les relations réelles.
 
 Aucune migration supplémentaire. Pour vérifier sur iPhone après fusion, recharge Safari, ouvre Accueil, compare les compteurs aux dossiers et fais défiler le menu jusqu’en bas. Vérifie aussi la recherche, la création, le verrouillage et Collaboration.
+
+## V1.4 — Capture de la galaxie
+Dans Accueil ou Galaxie, choisis une vue puis touche Capture. Utilise Écran, 9:16 ou Carré. Glisse pour déplacer la vue, pince pour zoomer et touche la scène pour masquer ou retrouver les commandes. Pause fige le mouvement. PNG demande au navigateur de télécharger la scène seule. Quitter ou Échap revient au studio. Pour une vidéo, utilise l’enregistrement d’écran iOS et arrête-le avant de quitter la capture.
+
+Le PNG est produit localement à la résolution de rendu, avec les limites Éco ou HD existantes. Les titres, menus et légendes sont absents. La forme du réseau et les couleurs des catégories restent visibles. Vérifie le résultat avant tout partage. Sur un navigateur sans dialogue modal, la commande est absente.
