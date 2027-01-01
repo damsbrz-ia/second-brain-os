@@ -200,3 +200,7 @@ Après déploiement, ouvrir Accueil puis Galaxie sur iPhone, tester les trois ca
 ## V1.5 — Lecture chronologique
 Après correction du minuteur et du simulateur de temporisation, npm test réussit (94/94). npm run test:oauth réussit avec Wrangler dry-run et D1 local. Les deux tests supplémentaires vérifient les jours actifs à Paris, les valeurs absentes, les filtres et les liens, le curseur, la vitesse, la suspension, le retour au présent et le nettoyage du minuteur dans un harnais simulé.
 Aucune validation visuelle sur appareil. Après déploiement, vérifier les deux lecteurs dans Safari et la PWA, changer de vitesse, revenir après verrouillage, masquer les commandes de Capture et contrôler le PNG. Les totaux ne décrivent que les fiches chargées.
+
+## V1.6 — Exploration des connexions
+npm test : 95/95 ; npm run test:oauth : dry-run Wrangler et scénarios OAuth/D1 locaux réussis. Test unitaire du chemin minimal, sens des liens, cycles, suggestions exclues, extrémités manquantes, filtre, 3 000 fiches. Harnais Canvas : sélection des extrémités, chemin isolé, retour au graphe et absence de chemin signalée sur données partielles. Aucun test visuel ni téléchargement sur iPhone physique.
+Recette après déploiement : sélectionner deux fiches liées directement ou indirectement, vérifier les types et sens dans la liste, centrer une étape, passer en Capture, revenir puis effacer le chemin. Changer de projection, de filtre et de date ; vérifier la remise à zéro. Tester un couple sans chemin et le verrouillage.

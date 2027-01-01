@@ -54,7 +54,22 @@ test('Galaxie : harnais Canvas, dessin, boutons et ouverture de fiche',async()=>
  find(studio,'✳ Galaxy 3D').handlers.click();tick();assert.equal(find(studio,'✳ Galaxy 3D').attrs['aria-pressed'],'true');assert.match(count.textContent,/3 fiche\(s\)/);
  find(studio,'Immersion').handlers.click();assert.match(studio.className,/galaxy-immersive/);
  find(studio,'Quitter l’immersion').handlers.click();assert.doesNotMatch(studio.className,/galaxy-immersive/);
- find(studio,'Alpha · Projets').handlers.click();find(studio,'Ouvrir la fiche').handlers.click();assert.equal(opened,'a');stopStudio();assert.equal(frames.size,0);
+ find(studio,'Alpha · Projets').handlers.click();find(studio,'Ouvrir la fiche').handlers.click();assert.equal(opened,'a');
+ find(studio,'Définir comme départ').handlers.click();
+ find(studio,'Beta · Connaissances').handlers.click();
+ find(studio,'Définir comme arrivée').handlers.click();
+ find(studio,'Afficher le chemin').handlers.click();tick();
+ assert.match(count.textContent,/2 fiche\(s\).*1 lien/);
+ assert.ok(find(studio,'Chemin de connexions'));
+ find(studio,'Effacer le chemin').handlers.click();tick();
+ assert.match(count.textContent,/3 fiche\(s\)/);
+ find(studio,'Définir comme départ').handlers.click();
+ find(studio,'Gamma · Notes').handlers.click();
+ find(studio,'Définir comme arrivée').handlers.click();
+ find(studio,'Afficher le chemin').handlers.click();
+ assert.ok(find(studio,'Aucun chemin confirmé dans les fiches chargées et filtrées. Chargement partiel.'));
+ assert.match(count.textContent,/3 fiche\(s\)/);
+ stopStudio();assert.equal(frames.size,0);
 });
 test('V0.14 : ciblage caméra, géométrie réelle et plafond de pixels',async()=>{
  const {buildGeometry,renderSize}=await import('../public/galaxy-webgl.mjs');
@@ -269,4 +284,25 @@ test('V1.5 · lecture, vitesse, pause, veille, filtre et démontage',async()=>{
  click('Rejouer');const search=root.find('Filtrer les étoiles');search.value='N2';search.handlers.input();
  assert.equal(pending,null);assert.equal(slider.disabled,true);
  search.value='';search.handlers.input();click('Rejouer');stop();assert.equal(pending,null);
+});
+
+test('V1.6 · chemin minimal avec sens d’origine, cycles, suggestions et graphe filtré',async()=>{
+ const {memoryPath}=await import('../public/galaxy.mjs');
+ const graph={nodes:['a','b','c','d','e'].map(id=>({id,title:id,type:'note'})),edges:[
+ {source_id:'b',target_id:'a',status:'confirmed',type:'related'},
+ {source_id:'b',target_id:'c',status:'confirmed',type:'related'},
+ {source_id:'a',target_id:'d',status:'confirmed'},
+ {source_id:'d',target_id:'b',status:'confirmed'},
+ {source_id:'a',target_id:'c',status:'suggested'},
+ {source_id:'c',target_id:'missing',status:'confirmed'}]};
+ const route=memoryPath(graph,'a','c');
+ assert.deepEqual(route.nodes.map(n=>n.id),['a','b','c']);
+ assert.equal(route.edges[0].source_id,'b');
+ assert.ok(route.edges.every(e=>e.status==='confirmed'));
+ assert.equal(memoryPath(graph,'a','e'),null);
+ assert.equal(memoryPath(graph,'a','a'),null);
+ assert.equal(memoryPath(graph,'a','missing'),null);
+ assert.equal(memoryPath(visibleGraph(graph,{query:'a'}),'a','c'),null);
+ const long={nodes:Array.from({length:3000},(_,i)=>({id:String(i)})),edges:Array.from({length:2999},(_,i)=>({source_id:String(i),target_id:String(i+1),status:'confirmed'}))};
+ assert.equal(memoryPath(long,'0','2999').edges.length,2999);
 });

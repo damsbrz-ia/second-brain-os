@@ -1,4 +1,4 @@
-# Second Brain OS · V1.5
+# Second Brain OS · V1.6
 
 Nouvelle application personnelle indépendante, sans données de démonstration ni ancien projet. Interface bleu nuit, violette et cyan, mobile-first, dossiers et sous-dossiers, édition Markdown (source), API REST et serveur MCP OAuth 2.1 avec bibliothèque officielle Cloudflare.
 
@@ -80,3 +80,8 @@ Dans Accueil ou Galaxie, choisis une vue puis touche Rejouer sous la scène ou d
 Suspendre arrête les changements de date. Pause contrôle séparément le mouvement de la caméra. Déplace le curseur pour examiner une date. Retour au présent ou un changement de filtre restaure la sélection actuelle sans limite de lecture. En Capture, touche le fond pour masquer ou retrouver les commandes. Le PNG ne contient ni date ni titre.
 
 La lecture utilise les fiches encore présentes et leurs relations actuelles. Les suppressions, les anciennes versions et les dates de création des liens ne sont pas reconstituées. Les fiches sans date valide restent accessibles au présent. Si aucune date ne peut être utilisée, le lecteur est masqué. Avec un seul jour, la lecture automatique est désactivée. Aucun envoi supplémentaire au serveur.
+
+## V1.6 — Explorer les connexions
+Depuis Accueil ou Galaxie, sélectionne une fiche puis touche « Définir comme départ ». Sélectionne une autre fiche puis « Définir comme arrivée ». Ouvre Explorer les connexions et touche Afficher le chemin. Les étapes sont cliquables pour centrer la caméra. Le mode Capture permet de masquer les titres et exporter la scène isolée.
+
+Le calcul utilise les relations confirmées et les fiches chargées dans la sélection actuelle (filtres et date de lecture). Il parcourt les relations dans les deux sens, avec leur orientation originale indiquée dans la liste. Il minimise le nombre de liens, sans évaluer la pertinence sémantique. Les chemins longs affichent les 50 premières étapes et la destination dans la liste ; la scène conserve toutes les fiches et relations du chemin. Aucun chemin trouvé ne prouve pas une absence de relation hors des données chargées. Effacer le chemin revient à la sélection actuelle. Changer de projection, de filtre ou de date réinitialise la recherche.
