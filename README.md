@@ -1,4 +1,4 @@
-# Second Brain OS · V1.4
+# Second Brain OS · V1.5
 
 Nouvelle application personnelle indépendante, sans données de démonstration ni ancien projet. Interface bleu nuit, violette et cyan, mobile-first, dossiers et sous-dossiers, édition Markdown (source), API REST et serveur MCP OAuth 2.1 avec bibliothèque officielle Cloudflare.
 
@@ -73,3 +73,10 @@ Aucune migration supplémentaire. Pour vérifier sur iPhone après fusion, recha
 Dans Accueil ou Galaxie, choisis une vue puis touche Capture. Utilise Écran, 9:16 ou Carré. Glisse pour déplacer la vue, pince pour zoomer et touche la scène pour masquer ou retrouver les commandes. Pause fige le mouvement. PNG demande au navigateur de télécharger la scène seule. Quitter ou Échap revient au studio. Pour une vidéo, utilise l’enregistrement d’écran iOS et arrête-le avant de quitter la capture.
 
 Le PNG est produit localement à la résolution de rendu, avec les limites Éco ou HD existantes. Les titres, menus et légendes sont absents. La forme du réseau et les couleurs des catégories restent visibles. Vérifie le résultat avant tout partage. Sur un navigateur sans dialogue modal, la commande est absente.
+
+## V1.5 — Rejouer la croissance de la galaxie
+Dans Accueil ou Galaxie, choisis une vue puis touche Rejouer sous la scène ou dans Capture. Le curseur parcourt uniquement les jours de création à Paris. Le nombre précédé de + indique les créations du jour parmi les fiches chargées et filtrées. Le cumul peut dépasser le nombre visible en mode Focus. Le bouton 1× passe à 2× puis 4× (1,6 s, 0,8 s ou 0,4 s par jour actif).
+
+Suspendre arrête les changements de date. Pause contrôle séparément le mouvement de la caméra. Déplace le curseur pour examiner une date. Retour au présent ou un changement de filtre restaure la sélection actuelle sans limite de lecture. En Capture, touche le fond pour masquer ou retrouver les commandes. Le PNG ne contient ni date ni titre.
+
+La lecture utilise les fiches encore présentes et leurs relations actuelles. Les suppressions, les anciennes versions et les dates de création des liens ne sont pas reconstituées. Les fiches sans date valide restent accessibles au présent. Si aucune date ne peut être utilisée, le lecteur est masqué. Avec un seul jour, la lecture automatique est désactivée. Aucun envoi supplémentaire au serveur.

@@ -222,3 +222,51 @@ test('V1.4 · capture sans titres, cadrage, gestes, export et fermeture',async()
  frame(120);assert.ok(labels.includes('Alpha'));assert.equal(root.find('galaxy-stage').parent,root);
  root.find('Capture').click();stop();assert.equal(dialog.open,false);assert.equal(frame,null);
 });
+
+test('V1.5 · jours de Paris, cumul, dates absentes et liens filtrés',async()=>{
+ const {memoryTimeline}=await import('../public/galaxy.mjs');
+ const graph={nodes:['2026-07-01T22:15:00Z','2026-07-02T18:00:00Z','2026-08-03T08:00:00Z',null,'invalid'].map((created_at,i)=>({id:String(i),created_at,title:'N'+i,type:i===1?'project':'note'})),
+  edges:['1','2','3'].map(target_id=>({source_id:'0',target_id,status:'confirmed'}))};
+ const track=memoryTimeline(visibleGraph(graph));
+ assert.deepEqual(track.days,['2026-07-02','2026-08-03']);
+ assert.equal(track.unknown,2);assert.equal(track.count(0),2);
+ assert.equal(track.at(0).edges.length,1);assert.equal(track.at(1).edges.length,2);
+ assert.equal(track.at(1).nodes.length,3);assert.equal(track.at(-1).nodes.length,5);
+ assert.equal(memoryTimeline(visibleGraph(graph,{type:'note'})).at(0).edges.length,0);
+ assert.deepEqual(memoryTimeline({nodes:[],edges:[]}).days,[]);
+});
+
+test('V1.5 · lecture, vitesse, pause, veille, filtre et démontage',async()=>{
+ const {mountGalaxy}=await import('../public/galaxy.mjs');
+ let pending=null,delay,visibility,root;
+ const win={matchMedia:()=>({matches:true}),requestAnimationFrame:()=>1,cancelAnimationFrame(){},
+  setTimeout(fn,ms){pending=()=>{pending=null;fn()};delay=ms;return 5},clearTimeout(){pending=null},addEventListener(){},removeEventListener(){}};
+ class E{
+  constructor(tag){Object.assign(this,{tag,children:[],ownerDocument:doc,style:{},handlers:{},value:'',className:''})}
+  addEventListener(name,fn){this.handlers[name]=fn}
+  setAttribute(name,val){this[name]=val}
+  getBoundingClientRect(){return {width:393,height:600}}
+  getContext(type){return type==='2d'?{setTransform(){}}:null}
+  append(...items){this.children.push(...items)}
+  replaceChildren(...items){this.children=items}
+  find(key){return [this.className,this.textContent,this['aria-label']].includes(key)?this:this.children.map(x=>x.find(key)).find(Boolean)}
+ }
+ const doc={defaultView:win,createElement:t=>new E(t),addEventListener(k,f){if(k==='visibilitychange')visibility=f}};
+ root=new E('div');
+ const nodes=[1,2,3].map(day=>({id:String(day),type:'note',title:'N'+day,created_at:'2026-12-0'+day+'T12:00:00Z'}));
+ const stop=mountGalaxy(root,{nodes,edges:[],partial:true},()=>{},{studio:true});
+ const click=key=>root.find(key).handlers.click();
+ click('Rejouer');assert.equal(delay,1600);assert.match(root.find('galaxy-count').textContent,/^1 fiche/);
+ click('1×');assert.equal(delay,800);pending();
+ assert.match(root.find('galaxy-count').textContent,/^2 fiche/);
+ click('Suspendre');assert.equal(pending,null);
+ click('Reprendre');doc.hidden=true;visibility();assert.equal(pending,null);
+ doc.hidden=false;visibility();pending();assert.equal(pending,null);
+ assert.match(root.find('galaxy-count').textContent,/^3 fiche/);
+ const slider=root.find('Jour de création à Paris');slider.value='0';slider.handlers.input();
+ assert.equal(slider['aria-valuetext'],'01/12/2026');
+ click('Retour au présent');assert.equal(slider['aria-valuetext'],'Présent');
+ click('Rejouer');const search=root.find('Filtrer les étoiles');search.value='N2';search.handlers.input();
+ assert.equal(pending,null);assert.equal(slider.disabled,true);
+ search.value='';search.handlers.input();click('Rejouer');stop();assert.equal(pending,null);
+});
