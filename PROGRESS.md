@@ -315,3 +315,7 @@ PWA installable, icône dédiée, Service Worker, notifications chiffrées, insc
 ## V1.5 — Lecture chronologique
 - Ajout du lecteur cumulatif à la galaxie et à la capture. Dates de Paris, trois vitesses, filtrage local et suspension hors écran. Pas de nouvelle ressource Cloudflare, de migration ou de dépendance.
 - Correction du minuteur après les premiers tests. Recette sur appareil et déploiement à confirmer.
+
+## V1.6 — Exploration des connexions
+- Sélection des extrémités, recherche du chemin minimal confirmé, visualisation 3D isolée, liste des étapes orientées, export via Capture. Calcul local, aucune écriture du graphe ni nouveau service.
+- 95/95 tests locaux réussis. Fusion, déploiement et recette Safari à confirmer.
