@@ -196,3 +196,7 @@ Après retrait des 9 200 particules, npm test a réussi (86/86), ainsi que npm r
 ## V1.4 — Capture LARP
 npm test réussi (92/92) et npm run test:oauth réussi (Wrangler dry-run, OAuth et D1 locaux). Harnais DOM/Canvas avec sélection, masquage du texte, format portrait, toucher, glissement, demande de PNG simulée, annulation et démontage. Aucun test visuel Chromium (exécutable absent), aucun test sur appareil physique. Le harnais ne valide ni le contenu binaire du PNG ni le téléchargement Safari.
 Après déploiement, ouvrir Accueil puis Galaxie sur iPhone, tester les trois cadrages sur carte et WebGL, pincer, mettre en pause, masquer puis retrouver les commandes, enregistrer le PNG et contrôler son contenu dans Fichiers. Vérifier le retour au studio, les titres et le verrouillage.
+
+## V1.5 — Lecture chronologique
+Après correction du minuteur et du simulateur de temporisation, npm test réussit (94/94). npm run test:oauth réussit avec Wrangler dry-run et D1 local. Les deux tests supplémentaires vérifient les jours actifs à Paris, les valeurs absentes, les filtres et les liens, le curseur, la vitesse, la suspension, le retour au présent et le nettoyage du minuteur dans un harnais simulé.
+Aucune validation visuelle sur appareil. Après déploiement, vérifier les deux lecteurs dans Safari et la PWA, changer de vitesse, revenir après verrouillage, masquer les commandes de Capture et contrôler le PNG. Les totaux ne décrivent que les fiches chargées.

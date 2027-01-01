@@ -311,3 +311,7 @@ PWA installable, icône dédiée, Service Worker, notifications chiffrées, insc
 ## V1.4 — Capture LARP
 - Mode Capture dans les deux studios, trois formats, gestes, pause et export PNG local. Titres et légendes masqués, aucun nouveau point. Aucun changement de données, serveur, droits, dépendances ou facturation.
 - Tests locaux et limites dans TEST_REPORT.md. Fusion, déploiement et recette Safari restent à confirmer.
+
+## V1.5 — Lecture chronologique
+- Ajout du lecteur cumulatif à la galaxie et à la capture. Dates de Paris, trois vitesses, filtrage local et suspension hors écran. Pas de nouvelle ressource Cloudflare, de migration ou de dépendance.
+- Correction du minuteur après les premiers tests. Recette sur appareil et déploiement à confirmer.
